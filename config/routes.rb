@@ -60,6 +60,7 @@ Rails.application.routes.draw do
 
     resources :preview_session_users, only: :create
     resources :tags, only: :index
+    resources :folders, only: %i[index create update destroy]
 
     post 'interventions/import', to: 'interventions/transfers#import', as: :import_intervention
     post 'interventions/:id/export', to: 'interventions/transfers#export', as: :export_intervention
