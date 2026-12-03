@@ -722,7 +722,7 @@ RSpec.describe 'GET /v1/user_session/:user_session_id/question', type: :request 
     end
 
     context 'when integration with HFHS is on' do
-      let!(:next_question) { create(:question_henry_ford_initial_screen, question_group: question_group) }
+      let!(:next_question) { create(:question_henry_ford_initial_screen, question_group: question_group, position: 0) }
       let!(:user_session) do
         create(:user_session, user_id: participant.id, session_id: session.id, name_audio_id: audio_id, user_intervention: user_int)
       end
@@ -743,7 +743,8 @@ RSpec.describe 'GET /v1/user_session/:user_session_id/question', type: :request 
         let(:participant) { create(:user, :confirmed, :participant, :with_hfhs_patient_detail) }
 
         it 'returns data and patient_details' do
-          expect(json_response.keys).to match_array(%w[data answer hfhs_patient_detail])
+          expect(json_response.keys).to match_array(%w[data answer ehr_patient_detail hfhs_patient_detail])
+          expect(json_response['hfhs_patient_detail']).to eq(json_response['ehr_patient_detail'])
         end
       end
     end

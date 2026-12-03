@@ -45,8 +45,9 @@ class V1::UserSessions::QuestionsController < V1Controller
   def response_with_additional_details(data)
     response = serialized_hash(data[:question]).merge({ answer: serialized_hash(data[:answer], Answer)[:data] })
     if current_v1_user.hfhs_patient_detail_id?
-      response = response.merge({ hfhs_patient_detail: serialized_hash(current_v1_user.hfhs_patient_detail,
-                                                                       HfhsPatientDetail)[:data][:attributes] })
+      patient_detail = serialized_hash(current_v1_user.hfhs_patient_detail, HfhsPatientDetail)[:data][:attributes]
+      # hfhs_patient_detail is the old name, sent for one release.
+      response = response.merge(ehr_patient_detail: patient_detail, hfhs_patient_detail: patient_detail)
     end
     response
   end

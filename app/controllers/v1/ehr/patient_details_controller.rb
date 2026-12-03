@@ -24,11 +24,16 @@ class V1::Ehr::PatientDetailsController < V1Controller
   private
 
   def patient_detail_params
-    params.expect(hfhs_patient_data: %i[id first_name last_name dob sex zip_code phone_number phone_type mrn])
+    params.expect(patient_data_key => %i[id first_name last_name dob sex zip_code phone_number phone_type mrn])
   end
 
   def verify_code_params
-    params.expect(hfhs_patient_data: %i[barcode])
+    params.expect(patient_data_key => %i[barcode])
+  end
+
+  # hfhs_patient_data is the old name, accepted for one release.
+  def patient_data_key
+    params.key?(:hfhs_patient_data) ? :hfhs_patient_data : :ehr_patient_data
   end
 
   def session_id

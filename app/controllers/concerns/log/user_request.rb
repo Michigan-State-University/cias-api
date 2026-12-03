@@ -64,8 +64,10 @@ module Log::UserRequest
   # JSON requests also carry a ParamsWrapper copy under :patient_detail.
   def erase_ehr_barcode
     wrapped = params[:patient_detail]
-    [params[:hfhs_patient_data], (wrapped[:hfhs_patient_data] if wrapped.is_a?(ActionController::Parameters))].each do |data|
-      data.delete(:barcode) if data.is_a?(ActionController::Parameters)
+    %i[ehr_patient_data hfhs_patient_data].each do |key|
+      [params[key], (wrapped[key] if wrapped.is_a?(ActionController::Parameters))].each do |data|
+        data.delete(:barcode) if data.is_a?(ActionController::Parameters)
+      end
     end
   end
   # rubocop:enable all

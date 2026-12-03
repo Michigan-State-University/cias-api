@@ -21,7 +21,7 @@ RSpec.describe Sentry do
     context 'with Henry Ford patient verification params' do
       let(:params) do
         {
-          'hfhs_patient_data' => {
+          'ehr_patient_data' => {
             'first_name' => 'Jane', 'last_name' => 'Doe', 'dob' => '2015-04-02', 'sex' => 'F', 'zip_code' => '48202',
             'phone_number' => '3135550100', 'phone_type' => 'mobile', 'mrn' => '12345678'
           },
@@ -30,7 +30,7 @@ RSpec.describe Sentry do
       end
 
       it 'masks every patient field' do
-        expect(filtered['hfhs_patient_data']).to eq(params['hfhs_patient_data'].transform_values { '[FILTERED]' })
+        expect(filtered['ehr_patient_data']).to eq(params['ehr_patient_data'].transform_values { '[FILTERED]' })
       end
 
       it 'keeps the session id' do
@@ -88,7 +88,7 @@ RSpec.describe Sentry do
 
     let(:params) do
       {
-        'hfhs_patient_data' => { 'dob' => '2015-04-02', 'sex' => 'F', 'zip_code' => '48202', 'mrn' => '12345678', 'phone_type' => 'mobile' },
+        'ehr_patient_data' => { 'dob' => '2015-04-02', 'sex' => 'F', 'zip_code' => '48202', 'mrn' => '12345678', 'phone_type' => 'mobile' },
         'verification_code' => 'Ab3dE9fG',
         'From' => '+13135550100',
         'session_id' => 'f3b1c2d4'
@@ -96,7 +96,7 @@ RSpec.describe Sentry do
     end
     let(:masked_params) do
       {
-        'hfhs_patient_data' => params['hfhs_patient_data'].transform_values { '[FILTERED]' },
+        'ehr_patient_data' => params['ehr_patient_data'].transform_values { '[FILTERED]' },
         'verification_code' => '[FILTERED]',
         'From' => '[FILTERED]',
         'session_id' => 'f3b1c2d4'

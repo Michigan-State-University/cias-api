@@ -18,7 +18,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
       let(:with_user_session) { true }
       let(:params) do
         {
-          hfhs_patient_data: {
+          ehr_patient_data: {
             barcode: valid_barcode
           },
           session_id: ehr_session.id
@@ -132,6 +132,19 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
           end
         end
 
+        context 'when the barcode comes under the old hfhs_patient_data key' do
+          let(:params) { { hfhs_patient_data: { barcode: valid_barcode }, session_id: ehr_session.id } }
+
+          before do
+            request
+          end
+
+          it 'scans the code' do
+            expect(response).to have_http_status(:ok)
+            expect(response.parsed_body.dig('data', 'type')).to eq('hfhs_patient_detail_anonymized')
+          end
+        end
+
         context 'when user is guest' do
           let(:user) { create(:user, :confirmed, :guest) }
 
@@ -157,7 +170,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
           context 'when barcode is empty' do
             let(:params) do
               {
-                hfhs_patient_data: {
+                ehr_patient_data: {
                   barcode: ''
                 },
                 session_id: ehr_session.id
@@ -172,7 +185,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
           context 'when barcode is nil' do
             let(:params) do
               {
-                hfhs_patient_data: {
+                ehr_patient_data: {
                   barcode: nil
                 },
                 session_id: ehr_session.id
@@ -187,7 +200,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
           context 'when barcode format is invalid' do
             let(:params) do
               {
-                hfhs_patient_data: {
+                ehr_patient_data: {
                   barcode: 'invalid_barcode_format'
                 },
                 session_id: ehr_session.id
@@ -202,7 +215,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
           context 'when patient ID is missing from barcode' do
             let(:params) do
               {
-                hfhs_patient_data: {
+                ehr_patient_data: {
                   barcode: '<PtDAT>54348</PtDAT><UID> '
                 },
                 session_id: ehr_session.id
@@ -257,7 +270,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
             request
           end
 
-          context 'when hfhs_patient_data is missing' do
+          context 'when ehr_patient_data is missing' do
             let(:params) { {} }
 
             it 'returns error status' do
@@ -268,7 +281,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
           context 'when barcode parameter is missing' do
             let(:params) do
               {
-                hfhs_patient_data: {},
+                ehr_patient_data: {},
                 session_id: ehr_session.id
               }
             end
@@ -314,7 +327,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
         end
 
         context 'when session_id is missing' do
-          let(:params) { { hfhs_patient_data: { barcode: valid_barcode } } }
+          let(:params) { { ehr_patient_data: { barcode: valid_barcode } } }
 
           it 'returns bad request' do
             expect(response).to have_http_status(:bad_request)
@@ -323,7 +336,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
         end
 
         context 'when the session does not exist' do
-          let(:params) { { hfhs_patient_data: { barcode: valid_barcode }, session_id: SecureRandom.uuid } }
+          let(:params) { { ehr_patient_data: { barcode: valid_barcode }, session_id: SecureRandom.uuid } }
 
           it_behaves_like 'a refused scan'
         end
@@ -418,7 +431,7 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
         context 'when the flag is off and the request has no session_id' do
           include_context 'with environment variables', { 'EHR_BARCODE_SCAN_FEATURE_ENABLED' => nil }
 
-          let(:params) { { hfhs_patient_data: { barcode: valid_barcode } } }
+          let(:params) { { ehr_patient_data: { barcode: valid_barcode } } }
 
           before { allow(Sentry).to receive(:capture_exception) }
 

@@ -34,16 +34,16 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
     )
   end
 
-  def scan(user, **options)
+  def scan(user, key: :ehr_patient_data, **options)
     create(:user_session, user: user, session: session) unless UserSession.exists?(user: user, session: session)
-    post v1_ehr_verify_by_code_path, params: { hfhs_patient_data: { barcode: barcode }, session_id: session.id },
+    post v1_ehr_verify_by_code_path, params: { key => { barcode: barcode }, session_id: session.id },
                                      headers: user.create_new_auth_token, **options
     expect(response).to have_http_status(:ok)
     response.parsed_body.dig('data', 'id')
   end
 
   def continue(user, id)
-    post v1_ehr_verify_path, params: { hfhs_patient_data: { id: id }, session_id: session.id }, headers: user.create_new_auth_token
+    post v1_ehr_verify_path, params: { ehr_patient_data: { id: id }, session_id: session.id }, headers: user.create_new_auth_token
   end
 
   it 'confirms the draft without $match, flips pending and links the scanner' do
@@ -119,20 +119,22 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
     it 'filters the barcode from the Rails parameter log' do
       filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
 
-      expect(filter.filter('hfhs_patient_data' => { 'barcode' => barcode })).to eq('hfhs_patient_data' => { 'barcode' => '[FILTERED]' })
+      expect(filter.filter('ehr_patient_data' => { 'barcode' => barcode })).to eq('ehr_patient_data' => { 'barcode' => '[FILTERED]' })
     end
 
     # Posted as JSON, like cias-web: ParamsWrapper then adds a second copy of the
     # barcode under patient_detail, and both copies must be erased.
-    it 'keeps the barcode out of the stored user request log' do
-      allow(ENV).to receive(:[]).and_call_original
-      allow(ENV).to receive(:[]).with('LOG_OFF').and_return('false')
+    %i[ehr_patient_data hfhs_patient_data].each do |key|
+      it "keeps the barcode out of the stored user request log when sent as #{key}" do
+        allow(ENV).to receive(:[]).and_call_original
+        allow(ENV).to receive(:[]).with('LOG_OFF').and_return('false')
 
-      expect { scan(scanner, as: :json) }.to have_enqueued_job(LogJobs::UserRequest).with { |scope|
-        expect(scope.with_indifferent_access[:params]).to have_key(:patient_detail)
-        expect(scope.to_json).not_to include('Z2550')
-        expect(scope.to_json).not_to include('ML337156')
-      }
+        expect { scan(scanner, key: key, as: :json) }.to have_enqueued_job(LogJobs::UserRequest).with { |scope|
+          expect(scope.with_indifferent_access.dig(:params, :patient_detail)).to have_key(key)
+          expect(scope.to_json).not_to include('Z2550')
+          expect(scope.to_json).not_to include('ML337156')
+        }
+      end
     end
   end
 
@@ -157,7 +159,7 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
 
     it 'counts the trailing and repeated slashes the router drops' do
       create(:user_session, user: scanner, session: session)
-      post '/v1/ehr/verify_by_code/', params: { hfhs_patient_data: { barcode: barcode }, session_id: session.id },
+      post '/v1/ehr/verify_by_code/', params: { ehr_patient_data: { barcode: barcode }, session_id: session.id },
                                       headers: scanner.create_new_auth_token
       expect(response).to have_http_status(:ok)
 
@@ -188,7 +190,7 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
     end
 
     def scan_status(headers, ip:, path: v1_ehr_verify_by_code_path)
-      post path, params: { hfhs_patient_data: { barcode: barcode }, session_id: session.id },
+      post path, params: { ehr_patient_data: { barcode: barcode }, session_id: session.id },
                  headers: headers, env: { 'REMOTE_ADDR' => ip }
       response.status
     end

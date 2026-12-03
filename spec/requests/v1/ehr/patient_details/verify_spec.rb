@@ -19,7 +19,7 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
       let(:headers) { user.create_new_auth_token }
       let(:params) do
         {
-          hfhs_patient_data: {
+          ehr_patient_data: {
             first_name: hfhs_data.first_name,
             last_name: hfhs_data.last_name,
             dob: hfhs_data.dob,
@@ -72,10 +72,19 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
         end
       end
 
+      context 'when the patient data comes under the old hfhs_patient_data key' do
+        let(:params) { { hfhs_patient_data: super()[:ehr_patient_data], session_id: session.id } }
+
+        it 'verifies the patient' do
+          expect(response).to have_http_status(:ok)
+          expect(user.reload.hfhs_patient_detail.provided_first_name).to eq(hfhs_data.first_name)
+        end
+      end
+
       # sentry-rails copies these instrumented params into breadcrumbs and span data of every traced request
       context 'when Rails instruments the request' do
         let(:instrumented_params) { [] }
-        let(:params) { super().deep_merge(hfhs_patient_data: { mrn: '12345678' }) }
+        let(:params) { super().deep_merge(ehr_patient_data: { mrn: '12345678' }) }
         let(:request) do
           ActiveSupport::Notifications.subscribed(->(event) { instrumented_params << event.payload[:params] }, 'process_action.action_controller') do
             post path, params: params, headers: headers
@@ -83,7 +92,7 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
         end
 
         it 'masks every patient field' do
-          expect(instrumented_params.last['hfhs_patient_data']).to eq(
+          expect(instrumented_params.last['ehr_patient_data']).to eq(
             %w[first_name last_name dob sex zip_code phone_number phone_type mrn].index_with { '[FILTERED]' }
           )
         end

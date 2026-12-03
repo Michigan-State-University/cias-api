@@ -154,10 +154,16 @@ RSpec.describe 'GET /v1/user_sessions/:user_session_id/previous_question', type:
     let(:user_int) { create(:user_intervention, intervention: intervention, user: participant) }
     let!(:user_session) { create(:user_session, user: participant, session: session, user_intervention: user_int) }
 
+    it 'sends the patient details under the new and the old key' do
+      request
+      expect(json_response['ehr_patient_detail']).to be_present
+      expect(json_response['hfhs_patient_detail']).to eq(json_response['ehr_patient_detail'])
+    end
+
     it 'contain information about patient details' do
       request
       hfhs_patient_detail = participant.hfhs_patient_detail
-      expect(json_response['hfhs_patient_detail']).to include(
+      expect(json_response['ehr_patient_detail']).to include(
         { 'zip_code' => hfhs_patient_detail.provided_zip,
           'first_name' => hfhs_patient_detail.provided_first_name,
           'last_name' => hfhs_patient_detail.provided_last_name,
@@ -170,7 +176,7 @@ RSpec.describe 'GET /v1/user_sessions/:user_session_id/previous_question', type:
 
     it 'have all expected kayes in hfh\'s section' do
       request
-      expect(json_response['hfhs_patient_detail'].keys).to match_array(%w[first_name last_name dob sex zip_code phone_number phone_type])
+      expect(json_response['ehr_patient_detail'].keys).to match_array(%w[first_name last_name dob sex zip_code phone_number phone_type])
     end
   end
 
