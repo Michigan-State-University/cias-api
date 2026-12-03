@@ -87,6 +87,7 @@ ar:
     error:
       session:
         not_allowed: "مسح الرمز غير متاح في هذه الجلسة."
+        verify_not_allowed: "التحقق من المريض غير متاح في هذه الجلسة."
       barcode:
         patient_id_empty: "معرف المريض فارغ في الباركود"
         parsing_error: "غير قادر على تحليل معرف المريض من الباركود"

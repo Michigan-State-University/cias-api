@@ -480,6 +480,7 @@ en:
     error:
       session:
         not_allowed: "Scanning a code is not available in this session."
+        verify_not_allowed: "Patient verification is not available in this session."
       barcode:
         patient_id_empty: "Patient ID is empty in barcode"
         parsing_error: 'Unable to parse patient ID from barcode'

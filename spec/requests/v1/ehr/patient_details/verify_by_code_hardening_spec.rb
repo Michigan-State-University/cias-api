@@ -70,6 +70,7 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
   it "refuses another user's Continue on the draft, with the translated message" do
     draft_id = scan(scanner)
     intruder = create(:user, :confirmed, :guest)
+    create(:user_session, user: intruder, session: session)
 
     continue(intruder, draft_id)
 

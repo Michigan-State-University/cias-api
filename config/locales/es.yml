@@ -22,6 +22,7 @@ es:
     error:
       session:
         not_allowed: "El escaneo de un código no está disponible en esta sesión."
+        verify_not_allowed: "La verificación del paciente no está disponible en esta sesión."
       patient:
         identifier_missing: "El registro del paciente devuelto por la herramienta externa no incluye el identificador requerido. Póngase en contacto con nuestro equipo de soporte."
         draft_not_found: "Este escaneo ya no se puede confirmar. Escanee el código de nuevo o introduzca sus datos manualmente."

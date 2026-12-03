@@ -8,9 +8,15 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
     context "via #{path}" do
       let(:user) { create(:user, :confirmed, :participant) }
       let!(:hfhs_data) { create(:hfhs_patient_detail) }
+      let(:hfhs_access) { true }
+      let(:with_initial_question) { true }
+      let(:with_user_session) { true }
+      let(:user_session_finished_at) { nil }
+      let(:answered_ehr_session) { nil }
       let!(:session) do
         create(:session,
                intervention: create(:intervention,
+                                    hfhs_access: hfhs_access,
                                     intervention_locations: [create(:intervention_location,
                                                                     clinic_location: create(:clinic_location, name: 'brukowa', department: 'HTD',
                                                                                                               external_name: 'brukowa'))]))
@@ -42,6 +48,14 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
         allow_any_instance_of(Api::EpicOnFhir::Appointments).to receive(:call).and_return(
           JSON.parse(File.read('spec/fixtures/integrations/epic_on_fhir/appointments.json')).deep_symbolize_keys
         )
+
+        create(:question_henry_ford_initial_screen, question_group: create(:question_group, session: session)) if with_initial_question
+        create(:user_session, user: user, session: session, finished_at: user_session_finished_at) if with_user_session
+        if answered_ehr_session
+          create(:question_henry_ford_initial_screen, question_group: create(:question_group, session: answered_ehr_session))
+          create(:user_session, user: user, session: answered_ehr_session)
+        end
+        allow(V1::Ehr::VerifyService).to receive(:call).and_call_original
 
         request
       end
@@ -105,6 +119,81 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
 
         it 'stores no patient details' do
           expect(user.reload.hfhs_patient_detail).to be_nil
+        end
+      end
+
+      describe 'session scope' do
+        shared_examples 'a refused verification' do
+          it 'returns forbidden with the translated message and stores no patient details' do
+            expect(response).to have_http_status(:forbidden)
+            expect(response.parsed_body['message']).to eq(I18n.t('ehr.error.session.verify_not_allowed'))
+            expect(user.reload.hfhs_patient_detail).to be_nil
+            expect(V1::Ehr::VerifyService).not_to have_received(:call)
+          end
+        end
+
+        context 'when session_id is missing' do
+          let(:params) { super().except(:session_id) }
+
+          it 'returns bad request' do
+            expect(response).to have_http_status(:bad_request)
+            expect(user.reload.hfhs_patient_detail).to be_nil
+          end
+        end
+
+        context 'when the session does not exist' do
+          let(:params) { super().merge(session_id: SecureRandom.uuid) }
+
+          it_behaves_like 'a refused verification'
+        end
+
+        context 'when the intervention has no HFHS access' do
+          let(:hfhs_access) { false }
+
+          it_behaves_like 'a refused verification'
+        end
+
+        context 'when the session has no Henry Ford initial question' do
+          let(:with_initial_question) { false }
+
+          it_behaves_like 'a refused verification'
+        end
+
+        context 'when the user is not answering the session' do
+          let(:with_user_session) { false }
+
+          it_behaves_like 'a refused verification'
+        end
+
+        context "when the user's session is finished" do
+          let(:user_session_finished_at) { 1.hour.ago }
+
+          it_behaves_like 'a refused verification'
+        end
+
+        context 'when the API has moved the user on to an EHR session of the same intervention' do
+          let(:with_initial_question) { false }
+          let(:user_session_finished_at) { 1.hour.ago }
+          let(:answered_ehr_session) { create(:session, intervention: session.intervention) }
+
+          it 'verifies the patient' do
+            expect(response).to have_http_status(:ok)
+            expect(user.reload.hfhs_patient_detail).to be_present
+          end
+        end
+
+        context 'when the user is answering an EHR session of another intervention' do
+          let(:with_user_session) { false }
+          let(:answered_ehr_session) { create(:session, intervention: create(:intervention, hfhs_access: true)) }
+
+          it_behaves_like 'a refused verification'
+        end
+
+        context 'when a guest is not answering the session' do
+          let(:user) { create(:user, :confirmed, :guest) }
+          let(:with_user_session) { false }
+
+          it_behaves_like 'a refused verification'
         end
       end
 

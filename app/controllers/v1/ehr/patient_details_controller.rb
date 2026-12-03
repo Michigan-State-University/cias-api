@@ -7,6 +7,7 @@ class V1::Ehr::PatientDetailsController < V1Controller
 
   def verify
     authorize! :read, UserSession
+    authorize_ehr_verify_session!
 
     result = V1::Ehr::VerifyService.call(current_v1_user, patient_detail_params, session_id)
     render json: serialized_hash(result, HfhsPatientDetail)
@@ -40,15 +41,24 @@ class V1::Ehr::PatientDetailsController < V1Controller
     params[:session_id]
   end
 
+  def authorize_ehr_verify_session!
+    return if answering_ehr_session?
+
+    raise CanCan::AccessDenied, I18n.t('ehr.error.session.verify_not_allowed')
+  end
+
   def authorize_ehr_scan_session!
-    return if Ehr::Settings.barcode_scan_available? && scan_allowed_in?(Session.find_by(id: params.require(:session_id)))
+    return if Ehr::Settings.barcode_scan_available? && answering_ehr_session?
 
     raise CanCan::AccessDenied, I18n.t('ehr.error.session.not_allowed')
   end
 
-  def scan_allowed_in?(session)
-    session&.intervention&.hfhs_access? &&
-      session.questions.exists?(type: 'Question::HenryFordInitial') &&
-      session.user_sessions.exists?(user_id: current_v1_user.id)
+  # cias-web keeps sending the previous session's id after the API moves the participant on.
+  def answering_ehr_session?
+    intervention = Session.find_by(id: params.expect(:session_id))&.intervention
+    return false unless intervention&.hfhs_access?
+
+    ehr_session_ids = intervention.sessions.joins(:questions).where(questions: { type: 'Question::HenryFordInitial' }).select(:id)
+    current_v1_user.user_sessions.exists?(session_id: ehr_session_ids, finished_at: nil)
   end
 end

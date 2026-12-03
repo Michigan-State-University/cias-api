@@ -16,6 +16,8 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
       let(:ehr_session) { create(:session, intervention: create(:intervention, hfhs_access: hfhs_access)) }
       let(:with_initial_question) { true }
       let(:with_user_session) { true }
+      let(:user_session_finished_at) { nil }
+      let(:answered_ehr_session) { nil }
       let(:params) do
         {
           ehr_patient_data: {
@@ -75,7 +77,11 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
 
       before do
         create(:question_henry_ford_initial_screen, question_group: create(:question_group, session: ehr_session)) if with_initial_question
-        create(:user_session, user: user, session: ehr_session) if with_user_session
+        create(:user_session, user: user, session: ehr_session, finished_at: user_session_finished_at) if with_user_session
+        if answered_ehr_session
+          create(:question_henry_ford_initial_screen, question_group: create(:question_group, session: answered_ehr_session))
+          create(:user_session, user: user, session: answered_ehr_session)
+        end
       end
 
       context 'when epic returns one patient' do
@@ -353,10 +359,26 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
           it_behaves_like 'a refused scan'
         end
 
+        context "when the user's session is finished" do
+          let(:user_session_finished_at) { 1.hour.ago }
+
+          it_behaves_like 'a refused scan'
+        end
+
         context 'when the user is not answering the session' do
           let(:with_user_session) { false }
 
           it_behaves_like 'a refused scan'
+        end
+
+        context 'when the API has moved the user on to an EHR session of the same intervention' do
+          let(:with_initial_question) { false }
+          let(:user_session_finished_at) { 1.hour.ago }
+          let(:answered_ehr_session) { create(:session, intervention: ehr_session.intervention) }
+
+          it 'scans the code' do
+            expect(response).to have_http_status(:ok)
+          end
         end
       end
 
