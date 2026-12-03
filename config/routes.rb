@@ -95,6 +95,7 @@ Rails.application.routes.draw do
         get 'permission', to: 'collaborators#show'
         post 'star', to: 'stars#create', as: :create_star
         delete 'star', to: 'stars#destroy', as: :destroy_star
+        resource :folder, only: %i[update destroy]
         resources :tags, only: %i[destroy] do
           post 'assign', on: :collection
         end
