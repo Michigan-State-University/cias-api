@@ -60,4 +60,16 @@ RSpec.describe V1::Organizations::Destroy, type: :request do
       end
     end
   end
+
+  context 'when an unconfirmed user of the organization owns a folder' do
+    let!(:unconfirmed_user) { create(:user, :researcher, organizable: organization, active: false, confirmed_at: nil) }
+    let!(:folder) { create(:folder, user: unconfirmed_user, name: 'Orphan') }
+
+    it 'removes the user together with the folder' do
+      expect { subject }.not_to raise_error
+
+      expect(User.where(id: unconfirmed_user.id)).to be_empty
+      expect(Folder.where(id: folder.id)).to be_empty
+    end
+  end
 end
