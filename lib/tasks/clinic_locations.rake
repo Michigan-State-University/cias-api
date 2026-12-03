@@ -10,9 +10,11 @@ namespace :clinic_locations do
     actor = ENV.fetch('CLINIC_LOCATIONS_ACTOR', 'clinic_locations:add')
     # Any DRY_RUN but an explicit falsey one (0, false, off) only reports.
     dry_run = ENV.key?('DRY_RUN') && ActiveModel::Type::Boolean.new.cast(ENV.fetch('DRY_RUN', nil)) != false
+    # Only an explicit yes changes existing clinics; Boolean.cast would read "no" as true.
+    update_existing = %w[1 true yes].include?(ENV.fetch('UPDATE_EXISTING', '').downcase)
     result = PaperTrail.request(whodunnit: actor) do
       Audited.audit_class.as_user(actor) do
-        ClinicLocations::Add.call(entries, dry_run: dry_run, update_existing: ENV['UPDATE_EXISTING'] == '1')
+        ClinicLocations::Add.call(entries, dry_run: dry_run, update_existing: update_existing)
       end
     end
 
