@@ -4,8 +4,9 @@
 # of the migrate task definition: the image of the last deploy started, even one
 # that failed or was rolled back. Without APPLY=true it's a dry run.
 #
-# The AWS caller needs ecs:DescribeTaskDefinition, ecs:RunTask, ecs:DescribeTasks,
-# iam:PassRole on the migrate task's roles, and logs:FilterLogEvents on its log group.
+# The AWS caller needs ecs:DescribeTaskDefinition, ecs:DescribeServices, ecs:RunTask,
+# ecs:DescribeTasks, iam:PassRole on the migrate task's roles, and logs:FilterLogEvents
+# on its log group.
 
 set -euo pipefail
 
@@ -16,13 +17,27 @@ clinics_file="${1:?usage: $0 CLINICS_JSON_FILE}"
 TASK_TIMEOUT_SECONDS="${TASK_TIMEOUT_SECONDS:-600}"
 
 missing=()
-for var in AWS_REGION ECR_REPOSITORY_URI ECS_CLUSTER_ARN MIGRATE_TASK_DEFINITION_ARN \
+for var in AWS_REGION ECR_REPOSITORY_URI ECS_CLUSTER_ARN API_SERVICE_ARN MIGRATE_TASK_DEFINITION_ARN \
   MIGRATE_SUBNET_IDS MIGRATE_SECURITY_GROUP_IDS MIGRATE_ASSIGN_PUBLIC_IP; do
   [[ -n "${!var:-}" ]] || missing+=("$var")
 done
 (( ${#missing[@]} == 0 )) || die "set these in the environment: ${missing[*]}"
 [[ "$MIGRATE_ASSIGN_PUBLIC_IP" == ENABLED || "$MIGRATE_ASSIGN_PUBLIC_IP" == DISABLED ]] ||
   die "MIGRATE_ASSIGN_PUBLIC_IP must be ENABLED or DISABLED"
+[[ "$TASK_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] ||
+  die "TASK_TIMEOUT_SECONDS must be a whole number of seconds, without a leading zero"
+# As in deploy-api.sh: these end up in AWS CLI arguments, the network ones as
+# shorthand syntax, so only the expected shapes get through.
+[[ "${MIGRATE_SUBNET_IDS// /}" =~ ^subnet-[0-9a-f]+(,subnet-[0-9a-f]+)*$ ]] ||
+  die "MIGRATE_SUBNET_IDS must be comma-separated subnet-... IDs"
+[[ "${MIGRATE_SECURITY_GROUP_IDS// /}" =~ ^sg-[0-9a-f]+(,sg-[0-9a-f]+)*$ ]] ||
+  die "MIGRATE_SECURITY_GROUP_IDS must be comma-separated sg-... IDs"
+for var in ECS_CLUSTER_ARN API_SERVICE_ARN MIGRATE_TASK_DEFINITION_ARN; do
+  [[ "${!var}" =~ ^arn:aws:ecs:[a-z0-9-]+:[0-9]{12}:[a-z-]+/[A-Za-z0-9_./:-]+$ ]] ||
+    die "$var must be an ECS ARN"
+done
+[[ "$ECR_REPOSITORY_URI" =~ ^[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/[a-z0-9._/-]+$ ]] ||
+  die "ECR_REPOSITORY_URI must look like <account>.dkr.ecr.<region>.amazonaws.com/<repo>"
 
 export AWS_REGION AWS_DEFAULT_REGION="$AWS_REGION" AWS_DEFAULT_OUTPUT=json AWS_PAGER=""
 
@@ -37,6 +52,16 @@ container="$(jq -r --arg repo "$ECR_REPOSITORY_URI:" \
   die "no container in $task_definition runs an image from $ECR_REPOSITORY_URI"
 image="$(jq -r --arg name "$container" '.containerDefinitions[] | select(.name == $name) | .image' <<<"$definition")"
 log "Using $task_definition, image ${image##*:}"
+
+# During a deploy, or after a failed one, the latest migrate revision has a newer
+# image than the api runs, and migrations may still be running.
+api_task_definition="$(aws ecs describe-services --cluster "$ECS_CLUSTER_ARN" --services "$API_SERVICE_ARN" \
+  --query 'services[0].taskDefinition' --output text)"
+[[ "$api_task_definition" == arn:* ]] || die "could not find the task definition of $API_SERVICE_ARN"
+api_image="$(aws ecs describe-task-definition --task-definition "$api_task_definition" --query taskDefinition |
+  jq -r --arg repo "$ECR_REPOSITORY_URI:" 'first(.containerDefinitions[] | select(.image | startswith($repo))) | .image')"
+[[ "$api_image" == "$image" ]] ||
+  die "the api runs ${api_image##*:} but the latest migrate revision has ${image##*:}: a deploy is in progress or failed; run this once the api runs the same image"
 
 dry_run=1
 [[ "${APPLY:-false}" == true ]] && dry_run=0
@@ -114,8 +139,6 @@ if [[ "$summary" == *clinic_locations:* ]]; then
   summary="$(tr '\t' '\n' <<<"$summary")"
   echo "$summary"
   [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && printf '```\n%s\n```\n' "$summary" >> "$GITHUB_STEP_SUMMARY"
-else
-  log "Could not read the summary from the task's log; see CloudWatch"
 fi
 
 # A null exitCode means the container never ran (e.g. image pull or secrets fetch failed).
@@ -126,4 +149,8 @@ if [[ -n "$failed" ]]; then
   jq -r '"stopCode=\(.stopCode // "") stoppedReason=\(.stoppedReason // "")"' <<<"$task" >&2
   die "the task failed; nothing was saved"
 fi
+# The task prints a summary on every completed run, so without one it can't be
+# trusted to have run (e.g. an entryPoint that swallows the command exits 0).
+[[ "$summary" == *clinic_locations:* ]] ||
+  die "the task exited 0 but its summary wasn't found in CloudWatch, so it may not have run; check the log there"
 log "Done"

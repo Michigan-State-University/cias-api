@@ -61,14 +61,32 @@ RSpec.describe 'clinic_locations:add' do
     end
   end
 
-  context 'with UPDATE_EXISTING=1' do
-    let(:env) { super().merge('UPDATE_EXISTING' => '1') }
-
-    it 'updates a clinic whose details differ' do
+  context 'when a clinic exists with different details' do
+    before do
       ClinicLocation.create!(external_id: '1010300004', name: 'Old name', external_name: 'Henry Ford Family Medicine - Beck Rd', department: '')
+    end
 
-      expect { invoke }.to output(/updated=1 .* \(saved\)/).to_stdout
-      expect(ClinicLocation.find_by(external_id: '1010300004').name).to eq('Beck Rd Family Medicine')
+    %w[1 true YES].each do |value|
+      context "with UPDATE_EXISTING=#{value}" do
+        let(:env) { super().merge('UPDATE_EXISTING' => value) }
+
+        it 'updates it' do
+          expect { invoke }.to output(/updated=1 .* \(saved\)/).to_stdout
+          expect(ClinicLocation.find_by(external_id: '1010300004').name).to eq('Beck Rd Family Medicine')
+        end
+      end
+    end
+
+    %w[0 no nope].each do |value|
+      context "with UPDATE_EXISTING=#{value}" do
+        let(:env) { super().merge('UPDATE_EXISTING' => value) }
+
+        it 'reports a conflict and changes nothing' do
+          expect { invoke }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+            .and output(/conflict=1 .* \(nothing saved\)/).to_stdout
+          expect(ClinicLocation.find_by(external_id: '1010300004').name).to eq('Old name')
+        end
+      end
     end
   end
 
