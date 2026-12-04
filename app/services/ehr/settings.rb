@@ -15,8 +15,7 @@ class Ehr::Settings
     HL7_REPORT_TIMEZONE
   ].freeze
 
-  # " is HL7's null marker (usually a value pasted with its quotes); ^, & and \ stay allowed: HD/CWE
-  # values and the OBX-5 prefix use them.
+  # " is HL7's null marker (often a value pasted with its quotes); ^, & and \ stay allowed for HD/CWE values and OBX-5.
   UNSAFE_HL7_VALUE = /[|~\r\n"]|\A[[:space:]]|[[:space:]]\z/
 
   UNKNOWN_REPORT_TIMEZONE = 'HL7_REPORT_TIMEZONE is not a known time zone'
@@ -124,7 +123,7 @@ class Ehr::Settings
       (HL7_REQUIRED_SETTINGS - ['HL7_REPORT_TIMEZONE']).select { |name| fetch(name)&.match?(UNSAFE_HL7_VALUE) }
     end
 
-    # Checked before the answers (PHI) go out, so a report-only value can't fail halfway; reported like fetch!.
+    # Runs before anything is sent, so a setting only the report needs can't fail after the answers went out.
     def ensure_hl7_values!
       missing = missing_hl7_settings
       invalid = invalid_hl7_settings

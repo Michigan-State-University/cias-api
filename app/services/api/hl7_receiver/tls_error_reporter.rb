@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Reports HL7 receiver failures that would otherwise stay silent (retried TLS errors, rejected or skipped
-# deliveries). Endpoint, status and IDs only, never PHI.
+# Failures that would otherwise stay silent; endpoint, status and IDs only, never PHI.
 module Api::Hl7Receiver::TlsErrorReporter
   LOG_PREFIX = '[HL7 receiver]'
 
