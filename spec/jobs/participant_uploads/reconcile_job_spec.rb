@@ -157,4 +157,54 @@ RSpec.describe ParticipantUploads::ReconcileJob, type: :job do
 
     expect { described_class.perform_now }.not_to have_enqueued_job(ParticipantUploads::ScanJob)
   end
+
+  describe 'blobs no upload ever claimed' do
+    def blob_aged(by, key: "#{V1::ParticipantUploads::Presign::KEY_PREFIX}/#{SecureRandom.hex(8)}")
+      ActiveStorage::Blob.create_before_direct_upload!(
+        key: key, filename: 'upload_x.png', byte_size: 72, checksum: 'checksum',
+        content_type: 'application/octet-stream'
+      ).tap { |blob| blob.update_columns(created_at: by.ago) }
+    end
+
+    it 'purges one whose signed id has expired' do
+      orphan = blob_aged(described_class::ORPHAN_AFTER + 1.minute)
+
+      expect { described_class.perform_now }.to have_enqueued_job(ActiveStorage::PurgeJob).with(orphan).once
+    end
+
+    it 'leaves one the participant can still attach' do
+      blob_aged(V1::ParticipantUploads::Presign::EXPIRES_IN)
+
+      expect { described_class.perform_now }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+    end
+
+    it 'leaves an old one that an upload holds' do
+      upload.file.blob.update_columns(key: "#{V1::ParticipantUploads::Presign::KEY_PREFIX}/held",
+                                      created_at: 1.day.ago)
+
+      expect { described_class.perform_now }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+    end
+
+    it 'leaves blobs stored outside the participant upload prefix' do
+      blob_aged(1.day, key: 'participantXuploads/lookalike')
+      blob_aged(1.day, key: SecureRandom.hex(14))
+
+      expect { described_class.perform_now }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+    end
+
+    it 'keeps sweeping after one purge cannot be enqueued' do
+      2.times { blob_aged(1.day) }
+      allow(Sentry).to receive(:capture_exception)
+      failed = false
+      allow_any_instance_of(ActiveStorage::Blob).to receive(:purge_later).and_wrap_original do |original|
+        next original.call if failed
+
+        failed = true
+        raise 'queue unavailable'
+      end
+
+      expect { described_class.perform_now }.to have_enqueued_job(ActiveStorage::PurgeJob).once
+      expect(Sentry).to have_received(:capture_exception).once
+    end
+  end
 end

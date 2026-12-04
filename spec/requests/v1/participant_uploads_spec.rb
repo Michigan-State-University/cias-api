@@ -334,6 +334,20 @@ RSpec.describe 'V1::ParticipantUploads', type: :request do
 
       expect(response).to have_http_status(:ok)
     end
+
+    %w[.j-s .%7E].each do |suffix|
+      it "counts a download requested with the #{suffix} format suffix" do
+        path = "#{v1_participant_upload_file_path(upload.id)}#{suffix}"
+        2.times do
+          get path, headers: owner.create_new_auth_token
+          expect(response).to have_http_status(:ok)
+        end
+
+        get path, headers: owner.create_new_auth_token
+
+        expect(response).to have_http_status(:too_many_requests)
+      end
+    end
   end
 
   describe 'GET config' do
@@ -372,6 +386,65 @@ RSpec.describe 'V1::ParticipantUploads', type: :request do
       expect(json_response['accepted_extensions']).to include('csv', 'heic', 'docx', 'xls')
       expect(json_response['accepted_extensions']).to include('mp3', 'wav', 'mp4', 'mov')
       expect(json_response['accepted_extensions']).not_to include('exe', 'ps1')
+    end
+  end
+
+  describe 'auth token rotation' do
+    let(:headers) { owner.create_new_auth_token }
+    let(:header_at_commit) { [] }
+
+    def stored_token
+      owner.reload.tokens[headers['Client']]['token']
+    end
+
+    around do |example|
+      original = DeviseTokenAuth.change_headers_on_each_request
+      DeviseTokenAuth.change_headers_on_each_request = true
+      example.run
+    ensure
+      DeviseTokenAuth.change_headers_on_each_request = original
+    end
+
+    before do
+      seen = header_at_commit
+      allow_any_instance_of(ActionDispatch::Response).to receive(:commit!).and_wrap_original do |commit, *args|
+        seen << commit.receiver.headers['Access-Token'].to_s.strip
+        commit.call(*args)
+      end
+      headers
+      upload
+      travel 30.seconds
+    end
+
+    it 'sends the rotated token before the file response is committed' do
+      expect { get v1_participant_upload_file_path(upload.id), headers: headers }.to(change { stored_token })
+
+      expect(response).to have_http_status(:ok)
+      expect(header_at_commit.first).to be_present
+    end
+
+    it 'sends the rotated token before the metadata response is committed' do
+      expect { get v1_participant_upload_path(upload.id), headers: headers }.to(change { stored_token })
+
+      expect(response).to have_http_status(:ok)
+      expect(header_at_commit.first).to be_present
+    end
+
+    it 'sends the rotated token before the config response is committed' do
+      expect { get v1_participant_uploads_config_path, headers: headers }.to(change { stored_token })
+
+      expect(response).to have_http_status(:ok)
+      expect(header_at_commit.first).to be_present
+    end
+
+    it 'keeps the stored token when the action raises before it responds' do
+      allow_any_instance_of(ParticipantUpload).to receive(:servable?).and_raise('storage is down')
+
+      expect do
+        get v1_participant_upload_file_path(upload.id), headers: headers
+      rescue RuntimeError
+        nil
+      end.not_to(change { stored_token })
     end
   end
 end

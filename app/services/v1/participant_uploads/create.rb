@@ -18,7 +18,7 @@ class V1::ParticipantUploads::Create
     refuse!(REASONS[:missing]) unless uploaded_blob?
     refuse!(REASONS[:count]) if limit_reached?
     refuse!(REASONS[:size]) if too_large?
-    refuse!(REASONS[:type]) unless allowed_type?
+    discard_and_refuse!(REASONS[:type]) unless allowed_type?
 
     upload = persist_upload
     ParticipantUploads::ScanJob.perform_later(upload.id)
@@ -52,6 +52,8 @@ class V1::ParticipantUploads::Create
 
   def allowed_type?
     detected_content_type.in?(Settings.participant_uploads.allowed_content_types)
+  rescue ActiveStorage::FileNotFoundError
+    refuse!(REASONS[:missing])
   end
 
   def detected_content_type
@@ -93,6 +95,11 @@ class V1::ParticipantUploads::Create
     return nil unless question.settings['show_file_description']
 
     params[:description].presence
+  end
+
+  def discard_and_refuse!(reason)
+    blob.purge_later
+    refuse!(reason)
   end
 
   def refuse!(reason)

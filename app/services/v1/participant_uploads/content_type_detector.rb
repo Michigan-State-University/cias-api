@@ -4,7 +4,15 @@ class V1::ParticipantUploads::ContentTypeDetector
   UNKNOWN = 'application/octet-stream'
   TEXTUAL = 'text/plain'
   OLE = 'application/x-ole-storage'
+  ZIP = 'application/zip'
   CONTROL_BYTES = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/
+
+  MACRO_ENABLED = {
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document' =>
+      'application/vnd.ms-word.document.macroenabled.12',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' =>
+      'application/vnd.ms-excel.sheet.macroenabled.12'
+  }.freeze
 
   OLE_STREAMS = {
     'WordDocument' => 'application/msword',
@@ -29,12 +37,19 @@ class V1::ParticipantUploads::ContentTypeDetector
   def call
     detected = Marcel::MimeType.for(@io)
     return ole_subtype if detected == OLE
+    return ooxml_subtype(detected) if MACRO_ENABLED.key?(detected)
     return detected unless detected == UNKNOWN
 
     textual? ? TEXTUAL : UNKNOWN
   end
 
   private
+
+  def ooxml_subtype(detected)
+    V1::ParticipantUploads::OoxmlPackage.new(@io).macros? ? MACRO_ENABLED.fetch(detected) : detected
+  rescue V1::ParticipantUploads::OoxmlPackage::Unreadable
+    ZIP
+  end
 
   def ole_subtype
     directory_bytes.to_s.bytes.each_slice(DIRECTORY_ENTRY_SIZE) do |entry|

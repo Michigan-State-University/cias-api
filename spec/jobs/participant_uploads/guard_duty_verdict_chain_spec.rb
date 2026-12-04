@@ -67,7 +67,8 @@ RSpec.describe 'GuardDuty verdict chain', type: :job do
 
   subject(:upload) { create(:participant_upload) }
 
-  let(:s3_client) { instance_double(Aws::S3::Client) }
+  let(:s3_config) { double('S3Config', credentials: Aws::Credentials.new('storage-access-key-id', 'storage-secret-access-key')) }
+  let(:s3_client) { instance_double(Aws::S3::Client, config: s3_config) }
   let(:s3_resource) { instance_double(Aws::S3::Resource, client: s3_client) }
   let(:s3_bucket) { instance_double(Aws::S3::Bucket, name: 'cias-uploads-test-bucket') }
   let(:s3_service) { double('S3Service', client: s3_resource, bucket: s3_bucket) }

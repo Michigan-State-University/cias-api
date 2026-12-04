@@ -2,6 +2,7 @@
 
 class V1::ParticipantUploads::BlobRangeIo
   WINDOW_BYTES = 256.kilobytes
+  ReadError = Class.new(StandardError)
 
   def initialize(blob)
     @blob = blob
@@ -51,6 +52,8 @@ class V1::ParticipantUploads::BlobRangeIo
     stop = (from + WINDOW_BYTES).clamp(to, size)
     @window_start = from
     @window_bytes = @blob.service.download_chunk(@blob.key, from...stop).b
+  rescue IOError, SystemCallError
+    raise ReadError
   end
 
   def covered?(from, to)

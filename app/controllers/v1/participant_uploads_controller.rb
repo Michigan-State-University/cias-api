@@ -3,25 +3,32 @@
 class V1::ParticipantUploadsController < V1Controller
   include ActiveStorage::Streaming
 
+  skip_after_action :update_auth_header
+
   def file
     authorize! :get_protected_attachment, intervention_load
 
     return removed_response if upload_load.removed_by_scanner?
     return pending_response unless upload_load.servable?
 
+    update_auth_header
     send_blob_stream(upload_load.file.blob, disposition: disposition)
   end
 
   def show
     authorize! :get_protected_attachment, intervention_load
 
-    render json: serialized_response(upload_load, 'ParticipantUpload', params: { show_moderation: true })
+    body = serialized_response(upload_load, 'ParticipantUpload', params: { show_moderation: true })
+
+    update_auth_header
+    render json: body
   end
 
   # Not named `config`: that shadows ActionController#config and recurses.
   def upload_config
     authorize! :read_upload_config, ParticipantUpload
 
+    update_auth_header
     render json: {
       allowed_content_types: Settings.participant_uploads.allowed_content_types,
       accepted_extensions: Settings.participant_uploads.accepted_extensions,

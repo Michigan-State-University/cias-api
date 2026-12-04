@@ -105,4 +105,70 @@ RSpec.describe 'V1::UserSessions::Answers for Answer::FileUpload', type: :reques
       expect(serialized.values).to contain_exactly([upload.id], [second_upload.id])
     end
   end
+
+  describe 'upload metadata in the answer payload' do
+    let(:outsider_admin) { create(:user, :confirmed, :admin) }
+    let(:upload) do
+      create(:participant_upload, :clean, user_session: user_session, question: question,
+                                          original_filename: 'private-scan.png', description: 'private note')
+    end
+    let!(:answer) do
+      Answer::FileUpload.create!(
+        question: question,
+        user_session: user_session,
+        body: { 'data' => [{ 'var' => 'file_upload_var', 'value' => [upload.id] }] }
+      )
+    end
+
+    shared_examples 'a payload without the filename and the description' do
+      it 'keeps the filename and the description out of the response' do
+        expect(response.body).not_to include('private-scan.png')
+        expect(response.body).not_to include('private note')
+      end
+    end
+
+    shared_examples 'a payload that still names the upload' do
+      it 'answers 200 with the upload id' do
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(upload.id)
+      end
+    end
+
+    context 'when an admin who does not own the intervention lists the answers' do
+      before { get v1_user_session_answers_path(user_session.id), headers: outsider_admin.create_new_auth_token }
+
+      it_behaves_like 'a payload without the filename and the description'
+      it_behaves_like 'a payload that still names the upload'
+
+      it 'describes each upload by its id and scan state only' do
+        uploads = json_response['data'].first['attributes']['participant_uploads']
+
+        expect(uploads).to eq([{ 'id' => upload.id, 'scan_status' => 'clean', 'deletion_reason' => nil }])
+      end
+    end
+
+    context 'when an admin who does not own the intervention reads one answer' do
+      before { get v1_user_session_answer_path(user_session.id, answer.id), headers: outsider_admin.create_new_auth_token }
+
+      it_behaves_like 'a payload without the filename and the description'
+      it_behaves_like 'a payload that still names the upload'
+    end
+
+    context 'when an admin who does not own the intervention asks for the previous question' do
+      before { get v1_user_session_previous_question_path(user_session.id), headers: outsider_admin.create_new_auth_token }
+
+      it_behaves_like 'a payload without the filename and the description'
+      it_behaves_like 'a payload that still names the upload'
+    end
+
+    context 'when an admin who does not own the intervention asks for the question of a withdrawn answer' do
+      before do
+        answer.update!(draft: true)
+        get v1_user_session_questions_path(user_session.id), headers: outsider_admin.create_new_auth_token
+      end
+
+      it_behaves_like 'a payload without the filename and the description'
+      it_behaves_like 'a payload that still names the upload'
+    end
+  end
 end

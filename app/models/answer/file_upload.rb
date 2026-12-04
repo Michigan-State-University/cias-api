@@ -48,6 +48,8 @@ class Answer::FileUpload < Answer
   end
 
   def uploads_belong_to_this_answer
+    return unless new_record? || will_save_change_to_body_ciphertext?
+
     referenced = referenced_upload_ids
     return if referenced.empty?
 

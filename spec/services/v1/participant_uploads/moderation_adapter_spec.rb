@@ -8,7 +8,10 @@ RSpec.describe V1::ParticipantUploads::ModerationAdapter do
   let(:upload) { create(:participant_upload, :clean) }
   let(:blob) { upload.file.blob }
   let(:s3_bucket) { instance_double(Aws::S3::Bucket, name: 'cias-uploads-test-bucket') }
-  let(:s3_service) { double('S3Service', bucket: s3_bucket) }
+  let(:bucket_credentials) { Aws::Credentials.new('storage-access-key-id', 'storage-secret-access-key') }
+  let(:s3_client) { Aws::S3::Client.new(stub_responses: true, region: 'eu-west-1', credentials: bucket_credentials) }
+  let(:s3_resource) { instance_double(Aws::S3::Resource, client: s3_client) }
+  let(:s3_service) { double('S3Service', bucket: s3_bucket, client: s3_resource) }
   let(:rekognition) { Aws::Rekognition::Client.new(stub_responses: true, region: 'eu-west-1') }
 
   before do
@@ -115,6 +118,12 @@ RSpec.describe V1::ParticipantUploads::ModerationAdapter do
 
       expect { adapter.detect(blob) }.to raise_error(described_class::UnsupportedServiceError)
     end
+
+    it 'refuses a service that has a bucket but no client to take credentials from' do
+      allow(blob).to receive(:service).and_return(double('BucketOnlyService', bucket: s3_bucket))
+
+      expect { adapter.detect(blob) }.to raise_error(described_class::UnsupportedServiceError)
+    end
   end
 
   describe 'an error from the service' do
@@ -122,6 +131,19 @@ RSpec.describe V1::ParticipantUploads::ModerationAdapter do
       rekognition.stub_responses(:detect_moderation_labels, 'ThrottlingException')
 
       expect { adapter.detect(blob) }.to raise_error(Aws::Rekognition::Errors::ThrottlingException)
+    end
+  end
+
+  describe 'the identity it calls Rekognition with' do
+    before do
+      responds_with(labels: [])
+      stub_const('ENV', ENV.to_hash.merge('REKOGNITION_REGION' => 'eu-central-1'))
+    end
+
+    it 'is the one the bucket is read with' do
+      adapter.detect(blob)
+
+      expect(Aws::Rekognition::Client).to have_received(:new).with(region: 'eu-central-1', credentials: bucket_credentials)
     end
   end
 end

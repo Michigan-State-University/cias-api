@@ -3,6 +3,7 @@
 class ParticipantUploads::ReconcileJob < ApplicationJob
   STALE_AFTER = ParticipantUpload::SCAN_WINDOW
   IDLE_AFTER = ParticipantUploads::ScanJob::ERROR_RETRY_WAIT * 5
+  ORPHAN_AFTER = V1::ParticipantUploads::Presign::EXPIRES_IN + 5.minutes
 
   def perform
     ParticipantUpload.where(scan_status: 'pending', created_at: ..STALE_AFTER.ago,
@@ -12,9 +13,20 @@ class ParticipantUploads::ReconcileJob < ApplicationJob
 
     purge_closed_uploads
     requeue_stalled_moderation
+    purge_orphaned_blobs
   end
 
   private
+
+  def purge_orphaned_blobs
+    prefix = "#{ActiveStorage::Blob.sanitize_sql_like(V1::ParticipantUploads::Presign::KEY_PREFIX)}/%"
+    ActiveStorage::Blob.unattached.where('active_storage_blobs.key LIKE ?', prefix)
+                       .where(created_at: ..ORPHAN_AFTER.ago).find_each do |blob|
+      blob.purge_later
+    rescue StandardError => e
+      Sentry.capture_exception(e, extra: { blob_id: blob.id })
+    end
+  end
 
   def purge_closed_uploads
     ParticipantUpload.where(scan_status: 'deleted', updated_at: ..IDLE_AFTER.ago)

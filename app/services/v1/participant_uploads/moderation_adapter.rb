@@ -10,7 +10,7 @@ class V1::ParticipantUploads::ModerationAdapter
 
   def detect(blob)
     service = s3_service_for(blob)
-    response = client.detect_moderation_labels(
+    response = rekognition_for(service).detect_moderation_labels(
       image: { s3_object: { bucket: service.bucket.name, name: blob.key } },
       min_confidence: Settings.participant_uploads.moderation.min_confidence
     )
@@ -28,8 +28,8 @@ class V1::ParticipantUploads::ModerationAdapter
             .uniq { |label| label['name'] }
   end
 
-  def client
-    @client ||= Aws::Rekognition::Client.new(region: region)
+  def rekognition_for(service)
+    Aws::Rekognition::Client.new(region: region, credentials: service.client.client.config.credentials)
   end
 
   def region
@@ -38,7 +38,7 @@ class V1::ParticipantUploads::ModerationAdapter
 
   def s3_service_for(blob)
     service = blob.service
-    return service if service.respond_to?(:bucket)
+    return service if service.respond_to?(:bucket) && service.respond_to?(:client)
 
     raise UnsupportedServiceError, "Rekognition reads S3 objects, got #{service.class}"
   end

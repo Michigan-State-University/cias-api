@@ -190,6 +190,58 @@ RSpec.describe 'V1::UserSessions::ParticipantUploads', type: :request do
 
         expect(response.body).not_to include('tajne wyniki')
       end
+
+      it 'purges the refused bytes' do
+        expect { post_upload(bytes: "MZ\x90\x00".b + ("\x00" * 64), filename: 'resume.txt') }
+          .to have_enqueued_job(ActiveStorage::PurgeJob).once
+      end
+    end
+
+    context 'when the stored bytes cannot be read' do
+      let(:text_bytes) { 'a' * 300.kilobytes }
+      let(:signed_id) do
+        post_presign(bytes: text_bytes, filename: 'notes.txt')
+        json_response['signed_id'].tap { put_bytes(json_response['direct_upload']['url'], text_bytes) }
+      end
+
+      def post_create
+        post v1_user_session_participant_uploads_path(user_session.id),
+             params: { question_id: question.id,
+                       participant_upload: { signed_id: signed_id, original_filename: 'notes.txt' } },
+             headers: headers
+      end
+
+      def fail_second_read_with(error)
+        reads = 0
+        allow_any_instance_of(ActiveStorage::Service::DiskService).to receive(:download_chunk)
+          .and_wrap_original do |original, *args|
+          reads += 1
+          raise error if reads == 2
+
+          original.call(*args)
+        end
+      end
+
+      it 'keeps the bytes, so the same signed id still works once the storage answers' do
+        signed_id
+        fail_second_read_with(Errno::ECONNRESET)
+
+        expect { expect { post_create }.to raise_error(V1::ParticipantUploads::BlobRangeIo::ReadError) }
+          .not_to have_enqueued_job(ActiveStorage::PurgeJob)
+
+        post_create
+
+        expect(response).to have_http_status(:created)
+      end
+
+      it 'reports a file that vanished mid-read as missing' do
+        signed_id
+        fail_second_read_with(ActiveStorage::FileNotFoundError)
+
+        expect { post_create }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(json_response['details']['reason']).to eq('FILE_MISSING')
+      end
     end
 
     context 'when the per-question limit is reached' do
@@ -207,6 +259,24 @@ RSpec.describe 'V1::UserSessions::ParticipantUploads', type: :request do
         post_upload(bytes: png_bytes, filename: 'scan.png')
 
         expect(response).to have_http_status(:unprocessable_content)
+        expect(json_response['details']['reason']).to eq('TOO_MANY_FILES')
+      end
+
+      it 'leaves a blob that reached the storage to the orphan sweep' do
+        blob = ActiveStorage::Blob.create_before_direct_upload!(
+          key: "#{V1::ParticipantUploads::Presign::KEY_PREFIX}/late", filename: 'upload_x.png',
+          byte_size: png_bytes.bytesize, checksum: Digest::MD5.base64digest(png_bytes),
+          content_type: 'application/octet-stream'
+        )
+        blob.service.upload(blob.key, StringIO.new(png_bytes))
+        signed_id = blob.signed_id(purpose: V1::ParticipantUploads::Presign.purpose(user_session, question))
+
+        expect do
+          post v1_user_session_participant_uploads_path(user_session.id),
+               params: { question_id: question.id,
+                         participant_upload: { signed_id: signed_id, original_filename: 'scan.png' } },
+               headers: headers
+        end.not_to have_enqueued_job(ActiveStorage::PurgeJob)
         expect(json_response['details']['reason']).to eq('TOO_MANY_FILES')
       end
     end
@@ -459,6 +529,22 @@ RSpec.describe 'V1::UserSessions::ParticipantUploads', type: :request do
 
       expect(response).to have_http_status(:too_many_requests)
     end
+
+    %w[.j-s .%7E].each do |suffix|
+      it "counts a presign sent with the #{suffix} format suffix" do
+        path = "#{presign_v1_user_session_participant_uploads_path(user_session.id)}#{suffix}"
+        (limit + 1).times { post path, params: { question_id: question.id }, headers: headers }
+
+        expect(response).to have_http_status(:too_many_requests)
+      end
+
+      it "counts a create sent with the #{suffix} format suffix" do
+        path = "#{v1_user_session_participant_uploads_path(user_session.id)}#{suffix}"
+        (limit + 1).times { post path, params: { question_id: question.id }, headers: headers }
+
+        expect(response).to have_http_status(:too_many_requests)
+      end
+    end
   end
 
   describe 'GET index and show — the participant follows the scan' do
@@ -577,6 +663,40 @@ RSpec.describe 'V1::UserSessions::ParticipantUploads', type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(json_response['details']['reason']).to eq('FILE_REMOVED_BY_SECURITY_SCAN')
       expect(ParticipantUpload.exists?(tombstone.id)).to be(true)
+    end
+  end
+
+  describe 'POST create — macro-enabled documents under a clean extension' do
+    def fixture_bytes(name)
+      Rails.root.join('spec/fixtures/participant_uploads', name).binread
+    end
+
+    it 'refuses a docm renamed to docx' do
+      expect { post_upload(bytes: fixture_bytes('sample.docm'), filename: 'report.docx') }
+        .not_to change(ParticipantUpload, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json_response['details']['reason']).to eq('FILE_TYPE_NOT_ALLOWED')
+    end
+
+    it 'refuses an xlsm renamed to xlsx' do
+      expect { post_upload(bytes: fixture_bytes('sample.xlsm'), filename: 'report.xlsx') }
+        .not_to change(ParticipantUpload, :count)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json_response['details']['reason']).to eq('FILE_TYPE_NOT_ALLOWED')
+    end
+
+    it 'still accepts a docx without macros' do
+      post_upload(bytes: fixture_bytes('sample.docx'), filename: 'report.docx')
+
+      expect(response).to have_http_status(:created)
+    end
+
+    it 'still accepts an xlsx without macros' do
+      post_upload(bytes: fixture_bytes('sample.xlsx'), filename: 'report.xlsx')
+
+      expect(response).to have_http_status(:created)
     end
   end
 end
