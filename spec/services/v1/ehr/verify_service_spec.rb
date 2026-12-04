@@ -149,6 +149,101 @@ RSpec.describe V1::Ehr::VerifyService do
     end
   end
 
+  describe 'failure logging' do
+    let(:logged) { [] }
+    let(:phi) do
+      [user.first_name, user.last_name, params['dob'], params['zip_code'], params['phone_number'], '89010892', 'ew3HKCxhuuaLq2opA.HJWOg3',
+       'Korody', 'Medicaid']
+    end
+
+    before { allow(Rails.logger).to receive(:warn) { |message| logged << message } }
+
+    def logged_context(reason)
+      prefix = "[EHR verify] #{reason} "
+      line = logged.find { |message| message.start_with?(prefix) }
+      expect(line).to be_present
+      JSON.parse(line.delete_prefix(prefix))
+    end
+
+    context 'when Epic matches no single patient' do
+      before do
+        allow_any_instance_of(Api::EpicOnFhir::PatientVerification).to receive(:call)
+          .and_raise(EpicOnFhir::NotFound.new('not found', total: 2))
+      end
+
+      it 'logs the match count and the session, and re-raises' do
+        expect { subject }.to raise_error(EpicOnFhir::NotFound)
+        expect(logged_context('no single patient match'))
+          .to eq('session_id' => session.id, 'intervention_id' => intervention.id, 'epic_total' => 2)
+      end
+    end
+
+    context 'when Epic has no appointments for the patient' do
+      before do
+        allow_any_instance_of(Api::EpicOnFhir::PatientVerification).to receive(:call).and_return(patient_resource)
+        allow_any_instance_of(Api::EpicOnFhir::Appointments).to receive(:call).and_raise(EpicOnFhir::NotFound.new('not found', total: 0))
+      end
+
+      it 'logs it and re-raises' do
+        expect { subject }.to raise_error(EpicOnFhir::NotFound)
+        expect(logged_context('no appointments in Epic')).to include('epic_total' => 0)
+      end
+    end
+
+    context 'when no appointment qualifies' do
+      include_context 'with environment variables', { 'EHR_APPOINTMENTS_FROM_PAST' => '' }
+
+      let(:operation_outcome) { appointments_resource[:entry].last }
+
+      def appointment_at(reference, display)
+        appointments_resource[:entry].first.deep_dup.tap do |entry|
+          entry[:resource][:participant].last[:actor] = { reference: reference, display: display }
+        end
+      end
+
+      before do
+        allow_any_instance_of(Api::EpicOnFhir::PatientVerification).to receive(:call).and_return(patient_resource)
+        allow_any_instance_of(Api::EpicOnFhir::Appointments).to receive(:call).and_return(appointments_resource)
+      end
+
+      it 'logs a coarse reason and the study settings only' do
+        expect { subject }.to raise_error(EpicOnFhir::NotFound)
+        expect(logged_context('no qualifying appointment')).to eq(
+          'session_id' => session.id,
+          'intervention_id' => intervention.id,
+          'reason' => 'none upcoming at the study clinics',
+          'study_clinics' => ['htd brukowa'],
+          'from_past' => nil
+        )
+      end
+
+      it 'logs no patient data, appointment dates, visit ids or Epic locations' do
+        expect { subject }.to raise_error(EpicOnFhir::NotFound)
+        expect(logged).to be_present
+        expect(logged.join).not_to include(*phi, '2023-06-29', '10022118420', 'eahnL1gZAue7EtE7rhzzoPJD-4qrnWT-72TkjhqiLOGA3')
+      end
+
+      context 'when the appointments are at other clinics' do
+        before { appointments_resource[:entry] = [appointment_at('Location/eUnrelated', 'Unrelated Department'), operation_outcome] }
+
+        it 'says so without naming them' do
+          expect { subject }.to raise_error(EpicOnFhir::NotFound)
+          expect(logged_context('no qualifying appointment')).to include('reason' => 'none at the study clinics')
+          expect(logged.join).not_to include('Unrelated Department', 'eUnrelated')
+        end
+      end
+
+      context 'when Epic returns only an OperationOutcome' do
+        before { appointments_resource[:entry] = [operation_outcome] }
+
+        it 'does not count it as an appointment' do
+          expect { subject }.to raise_error(EpicOnFhir::NotFound)
+          expect(logged_context('no qualifying appointment')).to include('reason' => 'no appointments returned')
+        end
+      end
+    end
+  end
+
   context 'when id is provided' do
     let!(:existing_patient_detail) do
       create(:hfhs_patient_detail,

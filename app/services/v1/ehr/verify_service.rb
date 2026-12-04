@@ -24,11 +24,13 @@ class V1::Ehr::VerifyService
       load_confirmable_resource!
       epic_id = @resource.epic_id
     else
-      @patient = Api::EpicOnFhir::PatientVerification.call(first_name, last_name, parsed_dob, phone_number, phone_type, zip_code, mrn)
+      @patient = logging_not_found('no single patient match') do
+        Api::EpicOnFhir::PatientVerification.call(first_name, last_name, parsed_dob, phone_number, phone_type, zip_code, mrn)
+      end
       epic_id = epic_patient_id(@patient)
     end
 
-    @appointments = Api::EpicOnFhir::Appointments.call(epic_id)
+    @appointments = logging_not_found('no appointments in Epic') { Api::EpicOnFhir::Appointments.call(epic_id) }
     create_or_find_resource!(epic_id) if @resource.nil?
     @resource.update!(visit_id: ehr_visit_id, **confirmation_attributes)
     assign_patient_details!
@@ -63,7 +65,11 @@ class V1::Ehr::VerifyService
                     .sort_by! { |encounter| DateTime.parse(encounter.dig(:resource, :start)) }
                     .first
 
-    raise EpicOnFhir::NotFound, I18n.t('epic_on_fhir.error.appointments.not_found') if appointment.blank?
+    if appointment.blank?
+      log_failure('no qualifying appointment', reason: no_qualifying_appointment_reason, study_clinics: intervention_locations,
+                                               from_past: Ehr::Settings.fetch('EHR_APPOINTMENTS_FROM_PAST'))
+      raise EpicOnFhir::NotFound, I18n.t('epic_on_fhir.error.appointments.not_found')
+    end
 
     visit_id = appointment&.dig(:resource, :identifier, 0, :value)
 
@@ -148,23 +154,18 @@ class V1::Ehr::VerifyService
   end
 
   def filtered_appointments
-    @appointments[:entry].find_all do |appointment|
-      start = appointment.dig(:resource, :start)
-      parsed_date = Date.parse(start) if start.present?
+    @appointments[:entry].find_all { |appointment| valid_appointment?(*appointment_facts(appointment)) }
+  end
 
-      location = appointment
-                   &.dig(:resource, :participant)
-                   &.find { |participant| participant.dig(:actor, :reference)&.downcase&.include?('location') }
-                   &.dig(:actor, :display)
+  # [location display, location id, start date]
+  def appointment_facts(appointment)
+    actor = appointment
+              &.dig(:resource, :participant)
+              &.find { |participant| participant.dig(:actor, :reference)&.downcase&.include?('location') }
+              &.dig(:actor)
+    start = appointment&.dig(:resource, :start)
 
-      location_identifier = appointment
-                              &.dig(:resource, :participant)
-                              &.find { |participant| participant.dig(:actor, :reference)&.downcase&.include?('location') }
-                              &.dig(:actor, :reference)
-                              &.sub('Location/', '')
-
-      valid_appointment?(location, location_identifier, parsed_date)
-    end
+    [actor&.dig(:display), actor&.dig(:reference)&.sub('Location/', ''), (Date.parse(start) if start.present?)]
   end
 
   def valid_appointment?(location, location_identifier, parsed_date)
@@ -191,5 +192,28 @@ class V1::Ehr::VerifyService
 
   def available_locations
     @available_locations ||= Session.find(session_id).intervention.clinic_locations
+  end
+
+  # Only a coarse reason: where and when this patient has appointments is PHI and stays out of the logs.
+  def no_qualifying_appointment_reason
+    appointments = @appointments[:entry].filter_map do |entry|
+      appointment_facts(entry) if entry&.dig(:resource, :resourceType) == 'Appointment'
+    end
+    return 'no appointments returned' if appointments.empty?
+    return 'none at the study clinics' if appointments.none? { |location, location_id, _date| available_location?(location, location_id) }
+
+    'none upcoming at the study clinics'
+  end
+
+  def logging_not_found(reason)
+    yield
+  rescue EpicOnFhir::NotFound => e
+    log_failure(reason, epic_total: e.total)
+    raise
+  end
+
+  def log_failure(reason, **details)
+    context = { session_id: session_id, intervention_id: Session.where(id: session_id).pick(:intervention_id), **details }
+    Rails.logger.warn("[EHR verify] #{reason} #{context.to_json}")
   end
 end
