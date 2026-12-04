@@ -1,8 +1,14 @@
 # frozen_string_literal: true
 
 class V1::InterventionsController < V1Controller
+  include FolderIdentifierGuard
+
   def index
-    collection = sorted_interventions_scope.detailed_search(params, current_v1_user)
+    return render_folder_error('folders.errors.malformed_id') if malformed_flag?(unfiled_param)
+    return render_folder_error('folders.interventions.folder_and_unfiled') if folder_id_filter.present? && unfiled_filter
+    return render_folder_error('folders.errors.malformed_id') if malformed_uuid?(folder_id_filter)
+
+    collection = filter_by_folder_scope(sorted_interventions_scope.detailed_search(params, current_v1_user))
 
     paginated_collection = V1::Paginate.call(collection, start_index, end_index)
 
@@ -13,7 +19,8 @@ class V1::InterventionsController < V1Controller
                                    starred_interventions_ids: starred_interventions_ids,
                                    ra_interventions_ids: ra_interventions_ids,
                                    current_user_id: current_v1_user.id
-                                 }).merge({ interventions_size: collection.size }).to_json
+                                 }).merge({ interventions_size: collection.size,
+                                            intervention_folders: intervention_folders_map(paginated_collection) }).to_json
   end
 
   def show
@@ -137,6 +144,10 @@ class V1::InterventionsController < V1Controller
                                    :cat_mh_application_id, :cat_mh_organization_id, :cat_mh_pool, :is_access_revoked, :license_type, :live_chat_enabled,
                                    :quick_exit, :note, { location_ids: [] }])
     end
+  end
+
+  def intervention_folders_map(interventions)
+    V1::Folders::InterventionFoldersMap.call(interventions, current_v1_user, current_ability)
   end
 
   def start_index
