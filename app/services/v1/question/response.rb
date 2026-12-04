@@ -30,8 +30,9 @@ class V1::Question::Response
 
       response = response.merge(answer: serialized_hash(next_question[:answer], Answer)[:data])
       if next_question[:question].is_a?(Question::HenryFordInitial) && current_user.hfhs_patient_detail_id?
-        response = response.merge(hfhs_patient_detail: serialized_hash(current_user.hfhs_patient_detail,
-                                                                       HfhsPatientDetail)[:data][:attributes])
+        patient_detail = serialized_hash(current_user.hfhs_patient_detail, HfhsPatientDetail)[:data][:attributes]
+        # hfhs_patient_detail is the old name, sent for one release.
+        response = response.merge(ehr_patient_detail: patient_detail, hfhs_patient_detail: patient_detail)
       end
     end
     response

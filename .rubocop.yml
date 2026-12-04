@@ -147,6 +147,7 @@ Metrics/ClassLength:
     - 'app/models/session.rb'
     - 'app/models/user.rb'
     - 'app/services/v1/flow_service.rb'
+    - 'app/services/v1/ehr/verify_service.rb'
     - 'app/models/intervention/csv/harvester.rb'
     - 'app/models/concerns/clone/session.rb'
     - 'app/models/question.rb'
