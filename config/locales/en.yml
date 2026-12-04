@@ -179,6 +179,9 @@ en:
         not_active: 'Invitation cannot be sent to a deactivated user'
     preview:
       cat_mh: "User preview is unavailable for CAT-MH sessions"
+    redirect_url:
+      not_allowed: "This redirect URL is not allowed."
+      invalid_link: "This link is not valid. Please request a new one."
   participant_uploads:
     errors:
       rejected: 'The file was rejected'
@@ -505,4 +508,5 @@ en:
     cannot_assign_to_many_campaigns: 'You cannot be enrolled to many SMS campaigns.'
     session_not_found: "Oops! That code doesn't match any of our text plans. Check the spelling and make sure the letters are in the correct case (uppercase/lowercase)"
   exceptions:
+    invalid_positions: 'Each position must be a whole number, and each record can appear only once.'
     concurrent_edit: 'Cannot modify intervention with multiple collaborators. Please ensure no other users are currently editing this intervention and that you have enabled editing mode for all relevant sessions before making changes.'
