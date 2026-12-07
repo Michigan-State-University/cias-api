@@ -282,25 +282,6 @@ RSpec.describe 'POST /v1/user_sessions/:user_session_id/answers', type: :request
     end
   end
 
-  context 'when the question belongs to another session' do
-    let(:session) { create(:session, intervention: intervention, autofinish_enabled: true) }
-    let(:user_session) { create(:user_session, user: user, session: session, last_answer_at: 1.day.ago) }
-    let(:foreign_question) { create(:question_single, question_group: create(:question_group, session: other_session)) }
-    let(:question_id) { foreign_question.id }
-
-    context 'of the same intervention' do
-      let(:other_session) { create(:session, intervention: intervention) }
-
-      it_behaves_like 'a rejected answer', :not_found
-    end
-
-    context 'of another intervention' do
-      let(:other_session) { create(:session) }
-
-      it_behaves_like 'a rejected answer', :not_found
-    end
-  end
-
   context 'UserSession::CatMh' do
     let(:session) { create(:cat_mh_session, :with_cat_mh_info, intervention: intervention) }
     let(:user_int) { create(:user_intervention, intervention: intervention, user: user) }

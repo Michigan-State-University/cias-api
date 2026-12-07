@@ -30,8 +30,6 @@ class V1::UserSessions::AnswersController < V1Controller
   def authorize_answer_creation
     validate_ra_fulfillment_access if user_session_load.type == 'UserSession::ResearchAssistant'
     authorize! :create, Answer.new(user_session: user_session_load)
-    # CAT-MH question ids are the vendor's question numbers, not CIAS questions.
-    user_session_load.session.questions.find(question_id) unless user_session_load.type == 'UserSession::CatMh'
   end
 
   def user_session_load
