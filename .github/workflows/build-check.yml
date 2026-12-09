@@ -40,6 +40,7 @@ jobs:
           provenance: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          no-cache-filters: runtime
           build-args: |
             SOURCE_VERSION=build-check-${{ github.sha }}
             BUNDLER_VERSION=2.4.22
