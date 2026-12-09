@@ -15,6 +15,21 @@ class V1::UserInterventionService
     end
   end
 
+  def unchecked_option_variables
+    sessions = user_sessions.includes(:session).to_a
+    multiple_answers_by_user_session = Answer::Multiple.confirmed.where(user_session_id: sessions.map(&:id), skipped: false)
+                                                       .includes(:question).group_by(&:user_session_id)
+
+    sessions.flat_map do |user_session|
+      include_session_var = current_user_session_id != user_session.id
+
+      multiple_answers_by_user_session.fetch(user_session.id, []).flat_map do |answer|
+        unchecked = answer.question.question_variables.compact_blank - answer.body_data.pluck('var')
+        unchecked.map { |name| user_session.var_key(name, include_session_var) }
+      end
+    end
+  end
+
   private
 
   def user_sessions
