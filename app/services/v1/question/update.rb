@@ -16,15 +16,9 @@ class V1::Question::Update
     raise ActiveRecord::RecordNotSaved, I18n.t('question.error.not_uniq_variable') if new_variable_is_taken?(new_variables)
 
     previous_var = question_variables
-    previous_answer_options = question.question_answers
+    previous_answer_options, new_answer_options = answer_options_before_and_after
 
-    new_answer_options = question.extract_answers_from_params(question_params)
-
-    changed_vars = if previous_answer_options.size == new_answer_options.size
-                     changed_variables(previous_var, question_params)
-                   else
-                     []
-                   end
+    changed_vars = changed_vars_for(previous_var, previous_answer_options, new_answer_options)
 
     detector = V1::Question::AnswerOptionsChangeDetector.new(question)
     changed_answers_options, new_answers_to_add, deleted_answers = detect_answer_option_changes(
@@ -33,7 +27,7 @@ class V1::Question::Update
       new_answer_options
     )
 
-    if question.is_a?(Question::Grid)
+    if question.is_a?(Question::Grid) && body_in_params?
       changed_columns, new_columns_to_add, deleted_columns = detect_grid_column_changes(detector)
     else
       changed_columns = []
@@ -103,7 +97,7 @@ class V1::Question::Update
   attr_accessor :question
 
   def validate_and_update_answer_images
-    return unless question.type.in?(%w[Question::Single Question::Multiple])
+    return unless question.type.in?(%w[Question::Single Question::Multiple Question::RankOrder])
 
     image_ids = question.body['data'].filter_map { |row| row['image_id'] }
     question.answer_images.where.not(id: image_ids).find_each(&:purge)
@@ -118,7 +112,7 @@ class V1::Question::Update
   end
 
   def questions_with_multiple_simple_answer
-    @questions_with_multiple_simple_answer ||= %w[Question::Single Question::Multiple]
+    @questions_with_multiple_simple_answer ||= %w[Question::Single Question::Multiple Question::RankOrder]
   end
 
   def adjust_variable_references(changed_vars)
@@ -164,9 +158,29 @@ class V1::Question::Update
     )
   end
 
+  def body_in_params?
+    question_params.key?(:body) || question_params.key?('body')
+  end
+
+  def answer_options_before_and_after
+    return [[], []] unless body_in_params?
+
+    [question.question_answers, question.extract_answers_from_params(question_params)]
+  end
+
+  def changed_vars_for(previous_var, previous_answer_options, new_answer_options)
+    return [] unless body_in_params?
+    return [] unless previous_answer_options.size == new_answer_options.size
+
+    changed_variables(previous_var, question_params)
+  end
+
   def changed_variables(previous_variables, params)
     new_vars = question.extract_variables_from_params(params)
     return [] if new_vars.empty?
+
+    by_id = changed_variables_by_item_id(params)
+    return by_id unless by_id.nil?
 
     previous_variables.zip(new_vars).filter_map do |prev_var, new_var|
       next if prev_var.nil? || new_var.nil?
@@ -180,9 +194,60 @@ class V1::Question::Update
     question.question_variables.map { |var| { 'name' => var } }
   end
 
+  def changed_variables_by_item_id(params)
+    return nil unless question.type.in?(%w[Question::Multiple Question::RankOrder])
+
+    old_items = item_names_by_id(question.body['data'])
+    return nil if old_items.nil?
+
+    new_items = item_names_by_id(params.dig(:body, :data))
+    return nil if new_items.nil?
+
+    renames_of_kept_items(old_items, new_items) + renames_of_replaced_items(old_items, new_items)
+  end
+
+  def renames_of_kept_items(old_items, new_items)
+    new_items.filter_map do |id, (_index, new_name)|
+      next unless old_items.key?(id)
+
+      rename_pair(old_items[id].last, new_name)
+    end
+  end
+
+  def renames_of_replaced_items(old_items, new_items)
+    dropped = old_items.reject { |id, _item| new_items.key?(id) }
+    added = new_items.reject { |id, _item| old_items.key?(id) }
+
+    added.filter_map do |_id, (index, new_name)|
+      _dropped_id, dropped_item = dropped.find { |_, (dropped_index, _name)| dropped_index == index }
+      next if dropped_item.nil?
+
+      rename_pair(dropped_item.last, new_name)
+    end
+  end
+
+  def rename_pair(old_name, new_name)
+    return if old_name.blank? || new_name.blank? || old_name == new_name
+
+    [old_name, new_name]
+  end
+
+  def item_names_by_id(rows)
+    return nil unless rows.is_a?(Array)
+
+    ids = rows.map { |row| row[:id] || row['id'] }
+    return nil if ids.any?(&:blank?) || ids.uniq.size != ids.size
+
+    rows.each_with_index.to_h do |row, index|
+      [row[:id] || row['id'], [index, row.dig(:variable, :name) || row.dig('variable', 'name')]]
+    end
+  end
+
   def new_variables
     return [] if question.is_a?(Question::TlfbQuestion)
-    return question_params&.dig(:body, :data)&.map { |row| row.dig(:variable, :name)&.downcase } if question.is_a?(Question::Multiple)
+    if question.type.in?(%w[Question::Multiple Question::RankOrder])
+      return question_params&.dig(:body, :data)&.map { |row| row.dig(:variable, :name)&.downcase }
+    end
 
     if question.is_a?(Question::Grid)
       return question_params&.dig(:body, :data)&.first&.dig(:payload, :rows)&.map do |row|
