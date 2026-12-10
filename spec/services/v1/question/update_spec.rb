@@ -470,4 +470,192 @@ RSpec.describe V1::Question::Update do
       end
     end
   end
+
+  context 'when the answer options of a Question::Multiple are only reordered' do
+    let(:question) do
+      create(:question_multiple, question_group: question_group, body: {
+               'data' => [
+                 { 'id' => 'opt-1', 'variable' => { 'name' => 'var1', 'value' => '1' }, 'payload' => 'Text 1' },
+                 { 'id' => 'opt-2', 'variable' => { 'name' => 'var2', 'value' => '2' }, 'payload' => 'Text 2' }
+               ]
+             })
+    end
+    let(:params) do
+      { body: { data: [
+        { id: 'opt-2', variable: { name: 'var2', value: '2' }, payload: 'Text 2' },
+        { id: 'opt-1', variable: { name: 'var1', value: '1' }, payload: 'Text 1' }
+      ] } }
+    end
+
+    it 'enqueues no variable rename job' do
+      expect { perform_service }.not_to have_enqueued_job(UpdateJobs::AdjustQuestionVariableReferences)
+    end
+  end
+
+  context 'when an option of a Question::Multiple comes back under a fresh id' do
+    let(:question) do
+      create(:question_multiple, question_group: question_group, body: {
+               'data' => [
+                 { 'id' => 'opt-1', 'variable' => { 'name' => 'var1', 'value' => '1' }, 'payload' => 'Text 1' },
+                 { 'id' => 'opt-2', 'variable' => { 'name' => 'var2', 'value' => '2' }, 'payload' => 'Text 2' }
+               ]
+             })
+    end
+    let(:params) do
+      { body: { data: [
+        { id: 'opt-new', variable: { name: 'renamed1', value: '1' }, payload: 'Text 1' },
+        { id: 'opt-2', variable: { name: 'var2', value: '2' }, payload: 'Text 2' }
+      ] } }
+    end
+
+    it 'enqueues the rename of the option that kept its position' do
+      expect { perform_service }.to have_enqueued_job(UpdateJobs::AdjustQuestionVariableReferences)
+        .with(question.id, 'var1', 'renamed1')
+    end
+  end
+
+  context 'when an option of a Question::Multiple is deleted and another is appended' do
+    let(:question) do
+      create(:question_multiple, question_group: question_group, body: {
+               'data' => [
+                 { 'id' => 'opt-1', 'variable' => { 'name' => 'var1', 'value' => '1' }, 'payload' => 'Text 1' },
+                 { 'id' => 'opt-2', 'variable' => { 'name' => 'var2', 'value' => '2' }, 'payload' => 'Text 2' }
+               ]
+             })
+    end
+    let(:params) do
+      { body: { data: [
+        { id: 'opt-2', variable: { name: 'var2', value: '2' }, payload: 'Text 2' },
+        { id: 'opt-3', variable: { name: 'var3', value: '3' }, payload: 'Text 3' }
+      ] } }
+    end
+
+    it 'enqueues no variable rename job' do
+      expect { perform_service }.not_to have_enqueued_job(UpdateJobs::AdjustQuestionVariableReferences)
+    end
+  end
+
+  context 'with a rank order question' do
+    subject(:perform_service) { described_class.call(question, params) }
+
+    let(:question) { create(:question_rank_order, question_group: question_group) }
+    let!(:other_question) do
+      create(:question_single, question_group: question_group,
+                               body: { data: [{ payload: '', value: '1' }], variable: { name: 'taken_var' } })
+    end
+
+    context 'when an item variable is already used by another question' do
+      let(:params) do
+        { body: { data: [
+          { payload: 'Sleep', variable: { name: 'taken_var' } },
+          { payload: 'Food', variable: { name: 'rank_food' } },
+          { payload: 'Exercise', variable: { name: 'rank_exercise' } }
+        ] } }
+      end
+
+      it 'refuses an item variable another question already uses' do
+        expect { perform_service }.to raise_error(ActiveRecord::RecordNotSaved, I18n.t('question.error.not_uniq_variable'))
+      end
+    end
+
+    context 'when no item variable is used by another question' do
+      let(:params) do
+        { body: { data: [
+          { payload: 'Sleep', variable: { name: 'rank_sleep' } },
+          { payload: 'Food', variable: { name: 'rank_food' } },
+          { payload: 'Exercise', variable: { name: 'rank_exercise' } }
+        ] } }
+      end
+
+      it 'accepts item variables nobody else uses' do
+        expect { perform_service }.not_to raise_error
+        expect(question.reload.body['data'].map { |row| row.dig('variable', 'name') }).to eq(%w[rank_sleep rank_food rank_exercise])
+      end
+    end
+
+    context 'when the stored items have no id' do
+      let(:question) do
+        create(:question_rank_order, question_group: question_group,
+                                     body: { data: [{ payload: 'Sleep', variable: { name: 'rank_sleep' } },
+                                                    { payload: 'Food', variable: { name: 'rank_food' } }] })
+      end
+      let(:params) do
+        { body: { data: [
+          { payload: 'Sleep', variable: { name: 'rank_sleep' } },
+          { payload: 'Food', variable: { name: 'rank_food' } }
+        ] } }
+      end
+
+      it 'fills an id on every item' do
+        perform_service
+        expect(question.reload.body['data'].pluck('id')).to all(be_present)
+      end
+    end
+
+    context 'when the items are only reordered' do
+      let(:rows) { question.body['data'] }
+      let(:params) do
+        { body: { data: [
+          { id: rows[2]['id'], payload: 'Exercise', variable: { name: 'rank_exercise' } },
+          { id: rows[0]['id'], payload: 'Sleep', variable: { name: 'rank_sleep' } },
+          { id: rows[1]['id'], payload: 'Food', variable: { name: 'rank_food' } }
+        ] } }
+      end
+
+      it 'enqueues no variable rename job' do
+        expect { perform_service }.not_to have_enqueued_job(UpdateJobs::AdjustQuestionVariableReferences)
+      end
+    end
+
+    context 'when an item is renamed next to an item without a variable name' do
+      let(:question) do
+        create(:question_rank_order, question_group: question_group,
+                                     body: { data: [{ id: 'item-1', payload: 'Sleep', variable: { name: '' } },
+                                                    { id: 'item-2', payload: 'Food', variable: { name: 'rank_food' } }] })
+      end
+      let(:params) do
+        { body: { data: [
+          { id: 'item-1', payload: 'Sleep', variable: { name: '' } },
+          { id: 'item-2', payload: 'Food', variable: { name: 'rank_meal' } }
+        ] } }
+      end
+
+      it 'renames the item that changed' do
+        expect { perform_service }.to have_enqueued_job(UpdateJobs::AdjustQuestionVariableReferences)
+          .with(question.id, 'rank_food', 'rank_meal')
+      end
+    end
+
+    context 'when only the title is updated' do
+      let(:params) { { title: 'Corrected title' } }
+
+      it 'enqueues no answer options job' do
+        expect { perform_service }.not_to have_enqueued_job(UpdateJobs::AdjustQuestionAnswerOptionsReferences)
+      end
+    end
+
+    context 'when an item image is no longer referenced by any item' do
+      let(:item_id) { question.body['data'].first['id'] }
+      let(:params) do
+        { body: { data: [
+          { id: item_id, payload: 'Sleep', variable: { name: 'rank_sleep' } },
+          { payload: 'Food', variable: { name: 'rank_food' } }
+        ] } }
+      end
+
+      before do
+        blob = ActiveStorage::Blob.create_and_upload!(
+          io: StringIO.new('image-bytes'), filename: 'item.png', content_type: 'image/png',
+          metadata: { answer_id: item_id }
+        )
+        question.answer_images.attach(blob)
+        question.body['data'].first['image_id'] = question.answer_images.first.id
+        question.save!
+      end
+
+      it 'purges the orphaned image' do
+        expect { perform_service }.to change { question.answer_images.count }.from(1).to(0)
+      end
+    end
+  end
 end

@@ -597,4 +597,69 @@ RSpec.describe V1::Question::AnswerOptionsChangeDetector, type: :service do
       end
     end
   end
+
+  describe 'with RankOrder question' do
+    let(:question) { create(:question_rank_order, question_group: question_group) }
+    let(:detector) { described_class.new(question) }
+    let(:old_options) do
+      [
+        { 'name' => 'rank_sleep', 'payload' => 'Sleep', 'value' => nil },
+        { 'name' => 'rank_food', 'payload' => 'Food', 'value' => nil }
+      ]
+    end
+
+    it 'detects a renamed item variable' do
+      new_options = [
+        { 'name' => 'rank_rest', 'payload' => 'Sleep', 'value' => nil },
+        { 'name' => 'rank_food', 'payload' => 'Food', 'value' => nil }
+      ]
+
+      result = detector.detect_changes(old_options, new_options)
+
+      expect(result.size).to eq(1)
+      expect(result.first['variable']).to eq('rank_sleep')
+      expect(result.first['new_variable']).to eq('rank_rest')
+    end
+
+    it 'detects a renamed item payload under an unchanged variable' do
+      new_options = [
+        { 'name' => 'rank_sleep', 'payload' => 'Sleep well', 'value' => nil },
+        { 'name' => 'rank_food', 'payload' => 'Food', 'value' => nil }
+      ]
+
+      result = detector.detect_changes(old_options, new_options)
+
+      expect(result.size).to eq(1)
+      expect(result.first['old_payload']).to eq('Sleep')
+      expect(result.first['new_payload']).to eq('Sleep well')
+    end
+
+    it 'detects an added item' do
+      new_options = old_options + [{ 'name' => 'rank_exercise', 'payload' => 'Exercise', 'value' => nil }]
+
+      result = detector.detect_new_options(old_options, new_options)
+
+      expect(result.pluck('variable')).to eq(%w[rank_exercise])
+    end
+
+    it 'detects a deleted item' do
+      new_options = [{ 'name' => 'rank_food', 'payload' => 'Food', 'value' => nil }]
+
+      result = detector.detect_deleted_options(old_options, new_options)
+
+      expect(result.pluck('name')).to eq(%w[rank_sleep])
+    end
+
+    it 'never matches two item rows by their blank value' do
+      new_options = [
+        { 'name' => nil, 'payload' => 'Sleep', 'value' => nil },
+        { 'name' => nil, 'payload' => 'Food', 'value' => nil }
+      ]
+
+      result = detector.detect_changes(old_options, new_options)
+
+      expect(result.map { |change| [change['variable'], change['new_variable']] })
+        .to eq([['rank_sleep', nil], ['rank_food', nil]])
+    end
+  end
 end

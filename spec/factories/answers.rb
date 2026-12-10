@@ -44,6 +44,17 @@ FactoryBot.define do
         association :question, factory: :question_grid
       end
     end
+    factory :answer_rank_order, class: Answer::RankOrder do
+      type { Answer::RankOrder }
+      association :question, factory: :question_rank_order
+      body do
+        { data: [
+          { var: 'rank_sleep', value: '1' },
+          { var: 'rank_food', value: '2' },
+          { var: 'rank_exercise', value: '3' }
+        ] }
+      end
+    end
     factory :answer_information do
       type { Answer::Information }
       association :question, factory: :question_information
