@@ -11,7 +11,7 @@ ARG BUNDLER_VERSION=2.4.22
 # image names built from ARGs. Keep the Ruby version in step with .ruby-version.
 
 # ---------- builder ----------
-FROM ruby:3.3.14-slim-bookworm@sha256:a046772cf939ecd6def27b0d7a0239bbfcd2e8cd13bbb4d0e3748a9c2b81abf6 AS builder
+FROM ruby:3.3.14-slim-bookworm@sha256:b5a2eaadcdde89e3ccbe9113ba23c9e890a6381f4e928bc76e3c91423a325452 AS builder
 
 ARG BUNDLER_VERSION
 
@@ -51,7 +51,7 @@ COPY . .
 RUN SECRET_KEY_BASE_DUMMY=1 bundle exec bootsnap precompile --gemfile app/ lib/ config/
 
 # ---------- runtime ----------
-FROM ruby:3.3.14-slim-bookworm@sha256:a046772cf939ecd6def27b0d7a0239bbfcd2e8cd13bbb4d0e3748a9c2b81abf6 AS runtime
+FROM ruby:3.3.14-slim-bookworm@sha256:b5a2eaadcdde89e3ccbe9113ba23c9e890a6381f4e928bc76e3c91423a325452 AS runtime
 
 ARG BUNDLER_VERSION
 
