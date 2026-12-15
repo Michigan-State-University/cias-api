@@ -398,8 +398,8 @@ GEM
     paper_trail (17.0.0)
       activerecord (>= 7.1)
       request_store (~> 1.4)
-    parallel (1.27.0)
-    parallel_tests (5.8.0)
+    parallel (1.28.0)
+    parallel_tests (5.9.0)
       parallel
     paranoia (3.1.0)
       activerecord (>= 7, < 8.2)
