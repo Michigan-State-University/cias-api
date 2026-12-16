@@ -90,7 +90,14 @@ RSpec.describe V1::GeneratedReports::Create, type: :service do
   end
 
   context 'when the participant checked no option at all' do
-    before { answer_with([]) }
+    before do
+      create(
+        :answer_multiple,
+        question: challenges_question,
+        user_session: challenges_user_session,
+        body: { data: [{ 'var' => '', 'value' => '' }] }
+      )
+    end
 
     it 'zero-fills every option and renders the variant matching the sum of 0' do
       expect { subject }.to change(GeneratedReport, :count).by(1)
@@ -114,6 +121,44 @@ RSpec.describe V1::GeneratedReports::Create, type: :service do
     it 'does not zero-fill and does not render the section' do
       expect { subject }.not_to change(GeneratedReport, :count)
       expect(V1::RenderPdfReport).not_to have_received(:call)
+    end
+  end
+
+  context 'when the only answer to the multiple question is a draft' do
+    before do
+      create(
+        :answer_multiple,
+        question: challenges_question,
+        user_session: challenges_user_session,
+        draft: true,
+        body: { data: [{ 'var' => '', 'value' => '' }] }
+      )
+    end
+
+    it 'does not zero-fill and does not render the section' do
+      expect { subject }.not_to change(GeneratedReport, :count)
+      expect(V1::RenderPdfReport).not_to have_received(:call)
+    end
+  end
+
+  context 'when the multiple question lives in the report session itself' do
+    let(:challenges_question) do
+      create(
+        :question_multiple,
+        question_group: create(:question_group, session: report_session),
+        body: { data: item_variables.map { |name| { payload: '', variable: { name: name, value: '1' } } } }
+      )
+    end
+    let(:challenges_user_session) { report_user_session }
+    let(:section_formula) { item_variables.join(' + ') }
+
+    before { answer_with(item_variables.first(2)) }
+
+    it 'zero-fills the unchecked options under their bare names' do
+      expect { subject }.to change(GeneratedReport, :count).by(1)
+      expect(V1::RenderPdfReport).to have_received(:call).with(
+        hash_including(variants_to_generate: [have_attributes(content: 'Sum is 2')])
+      )
     end
   end
 
