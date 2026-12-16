@@ -642,12 +642,20 @@ RSpec.describe V1::Question::AnswerOptionsChangeDetector, type: :service do
       expect(result.pluck('variable')).to eq(%w[rank_exercise])
     end
 
-    it 'detects a deleted item' do
+    it 'detects a deleted item by its variable' do
       new_options = [{ 'name' => 'rank_food', 'payload' => 'Food', 'value' => nil }]
 
       result = detector.detect_deleted_options(old_options, new_options)
 
-      expect(result.pluck('name')).to eq(%w[rank_sleep])
+      expect(result.first).to include('variable' => 'rank_sleep', 'payload' => 'Sleep')
+    end
+
+    it 'also deletes the rank that no item can take any more' do
+      new_options = [{ 'name' => 'rank_food', 'payload' => 'Food', 'value' => nil }]
+
+      result = detector.detect_deleted_options(old_options, new_options)
+
+      expect(result.drop(1)).to eq([{ 'variable' => 'rank_food', 'payload' => 'Food', 'value' => '2' }])
     end
 
     it 'never matches two item rows by their blank value' do

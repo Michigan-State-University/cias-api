@@ -25,7 +25,9 @@ class V1::Question::AnswerOptionsChangeDetector
     @detector_service ||= case question
                           when ::Question::Single
                             V1::Question::AnswerOptionsChangeDetectors::SingleDetector.new(question)
-                          when ::Question::Multiple, ::Question::RankOrder
+                          when ::Question::RankOrder
+                            V1::Question::AnswerOptionsChangeDetectors::RankOrderDetector.new(question)
+                          when ::Question::Multiple
                             V1::Question::AnswerOptionsChangeDetectors::MultipleDetector.new(question)
                           when ::Question::Grid
                             V1::Question::AnswerOptionsChangeDetectors::GridDetector.new(question)

@@ -70,9 +70,12 @@ class Question::RankOrder < Question
     return [] if data.blank?
 
     data.map do |row|
+      row = row.with_indifferent_access if row.is_a?(Hash)
+
       {
-        'name' => row.dig('variable', 'name').presence || row.dig(:variable, :name).presence,
-        'payload' => row['payload'] || row[:payload],
+        'id' => row['id'],
+        'name' => row.dig('variable', 'name').presence,
+        'payload' => row['payload'],
         'value' => nil
       }
     end

@@ -104,7 +104,8 @@ module V1::VariableReferences::AnswerOptions::PayloadNormalizer
 
       # Handle both simple payloads and grid payloads (with " - " separator)
       escaped_old_like = ActiveRecord::Base.connection.quote("#{old_payload} - %")
-      new_grid_payload_sql = "to_jsonb(#{escaped_new} || ' - ' || split_part(reflection_item->>'payload', ' - ', 2))"
+      suffix_start = "#{old_payload} - ".length + 1
+      new_grid_payload_sql = "to_jsonb(#{escaped_new} || ' - ' || substr(reflection_item->>'payload', #{suffix_start}))"
 
       # Build the update expression based on what changed
       update_expr = if new_variable && new_value
@@ -151,13 +152,13 @@ module V1::VariableReferences::AnswerOptions::PayloadNormalizer
         CASE
       else
         # Variable exists: match by variable AND payload (and value if available)
-        escaped_var = ActiveRecord::Base.connection.quote(variable)
+        variable_match = build_variable_match_condition(variable, new_variable)
         <<~CASE.squish
-          WHEN (reflection_item->>'variable' = #{escaped_var} OR reflection_item->>'variable' IS NULL)
+          WHEN #{variable_match}
             AND #{payload_match}
           THEN #{update_expr}
 
-          WHEN (reflection_item->>'variable' = #{escaped_var} OR reflection_item->>'variable' IS NULL)
+          WHEN #{variable_match}
             AND #{grid_match}
           THEN jsonb_set(reflection_item, '{payload}', #{new_grid_payload_sql})
         CASE
@@ -165,10 +166,23 @@ module V1::VariableReferences::AnswerOptions::PayloadNormalizer
     end
   end
 
+  def build_variable_match_condition(variable, new_variable)
+    escaped_var = ActiveRecord::Base.connection.quote(variable)
+    return "(reflection_item->>'variable' = #{escaped_var} OR reflection_item->>'variable' IS NULL)" unless rank_order_rename?(new_variable)
+
+    escaped_new_var = ActiveRecord::Base.connection.quote(new_variable)
+    "(reflection_item->>'variable' IN (#{escaped_var}, #{escaped_new_var}) OR reflection_item->>'variable' IS NULL)"
+  end
+
+  def rank_order_rename?(new_variable)
+    new_variable.present? && question.is_a?(Question::RankOrder)
+  end
+
   # Helper: Build new reflection objects for new answer options
   def build_new_reflection_objects
     # For Grid questions, new rows need to be combined with all columns
     return build_grid_row_reflection_objects if question.is_a?(Question::Grid)
+    return build_rank_order_reflection_objects if question.is_a?(Question::RankOrder)
 
     # For Single/Multiple questions, create simple reflections
     new_answer_options.map do |option|
@@ -212,6 +226,39 @@ module V1::VariableReferences::AnswerOptions::PayloadNormalizer
     end
 
     reflections
+  end
+
+  def build_rank_order_reflection_objects
+    items = rank_order_items
+    return [] if items.empty?
+
+    new_variables = new_answer_options.filter_map { |option| option['variable'].presence }
+    previous_size = items.size - new_variables.size
+
+    items.flat_map do |item|
+      ranks = new_variables.include?(item['variable']) ? (1..items.size) : ((previous_size + 1)..items.size)
+      ranks.map { |rank| rank_order_reflection(item, rank) }
+    end
+  end
+
+  def rank_order_items
+    Array(question.body['data']).filter_map do |row|
+      name = row.dig('variable', 'name')
+      next if name.blank?
+
+      { 'variable' => name, 'payload' => normalize_payload(row['payload']) }
+    end
+  end
+
+  def rank_order_reflection(item, rank)
+    {
+      variable: item['variable'],
+      value: rank.to_s,
+      payload: "#{item['payload']} - #{rank}",
+      text: [],
+      sha256: [],
+      audio_urls: []
+    }
   end
 
   # Helper: Normalize payload by stripping HTML tags
