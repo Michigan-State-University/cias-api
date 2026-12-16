@@ -200,7 +200,7 @@ class V1::Question::Update
     old_items = item_names_by_id(question.body['data'])
     return nil if old_items.nil?
 
-    new_items = item_names_by_id(params.dig(:body, :data))
+    new_items = item_names_by_id(params.dig(:body, :data), skip_rows_without_id: true)
     return nil if new_items.nil?
 
     renames_of_kept_items(old_items, new_items) + renames_of_replaced_items(old_items, new_items)
@@ -232,15 +232,15 @@ class V1::Question::Update
     [old_name, new_name]
   end
 
-  def item_names_by_id(rows)
+  def item_names_by_id(rows, skip_rows_without_id: false)
     return nil unless rows.is_a?(Array)
 
-    ids = rows.map { |row| row[:id] || row['id'] }
-    return nil if ids.any?(&:blank?) || ids.uniq.size != ids.size
+    items = rows.each_with_index.map { |row, index| [row[:id] || row['id'], index, row] }
+    items = items.select { |id, _index, _row| id.present? } if skip_rows_without_id
+    ids = items.map(&:first)
+    return nil if ids.empty? || ids.any?(&:blank?) || ids.uniq.size != ids.size
 
-    rows.each_with_index.to_h do |row, index|
-      [row[:id] || row['id'], [index, row.dig(:variable, :name) || row.dig('variable', 'name')]]
-    end
+    items.to_h { |id, index, row| [id, [index, row.dig(:variable, :name) || row.dig('variable', 'name')]] }
   end
 
   def new_variables
