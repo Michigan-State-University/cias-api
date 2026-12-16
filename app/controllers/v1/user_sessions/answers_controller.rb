@@ -16,6 +16,7 @@ class V1::UserSessions::AnswersController < V1Controller
   end
 
   def create
+    authorize! :create, Answer.new(user_session: user_session_load, question_id: question_id)
     validate_ra_fulfillment_access if user_session_load.type == 'UserSession::ResearchAssistant'
     raise ActiveRecord::RecordNotSaved, I18n.t('user_sessions.errors.already_finished') if user_session_load.finished_at?
 
