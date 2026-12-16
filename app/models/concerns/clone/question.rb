@@ -31,7 +31,7 @@ class Clone::Question < Clone::Base
   end
 
   def generate_new_answer_ids
-    return unless source.type.in?(%w[Question::Single Question::Multiple])
+    return unless source.type.in?(%w[Question::Single Question::Multiple Question::RankOrder])
 
     outcome.body['data'].each do |answer|
       answer['id'] = SecureRandom.uuid

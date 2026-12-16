@@ -171,6 +171,29 @@ describe 'POST /v1/sessions/:session_id/question_groups', type: :request do
     end
   end
 
+  context 'when the editor creates a rank order question group' do
+    let(:rank_order_question) do
+      {
+        type: 'Question::RankOrder',
+        title: '<p>Rank</p>',
+        body: { data: [{ payload: 'Sleep', variable: { name: 'qg_sleep' } }, { payload: 'Food', variable: { name: 'qg_food' } }] }
+      }
+    end
+    let(:request) do
+      post v1_session_question_groups_path(session_id: session.id),
+           params: { question_group: { title: 'Rank group', type: 'QuestionGroup::Plain', questions: [rank_order_question] } },
+           headers: user.create_new_auth_token, as: :json
+    end
+
+    it 'gives every item an id' do
+      request
+
+      expect(response).to have_http_status(:created)
+      question = json_response['included'].find { |item| item['attributes']['type'] == 'Question::RankOrder' }
+      expect(question['attributes']['body']['data'].pluck('id')).to all(be_present)
+    end
+  end
+
   context 'when the new group takes all questions of an existing group' do
     it 'deletes the emptied group of this session and keeps empty groups of other sessions' do
       request

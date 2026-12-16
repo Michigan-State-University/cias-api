@@ -960,4 +960,20 @@ FactoryBot.define do
     sequence(:position) { |s| s }
     association :question_group
   end
+
+  factory :question_rank_order, class: Question::RankOrder do
+    title { 'Rank Order' }
+    type { Question::RankOrder }
+    body do
+      {
+        data: [
+          { id: SecureRandom.uuid, payload: 'Sleep', variable: { name: 'rank_sleep' } },
+          { id: SecureRandom.uuid, payload: 'Food', variable: { name: 'rank_food' } },
+          { id: SecureRandom.uuid, payload: 'Exercise', variable: { name: 'rank_exercise' } }
+        ]
+      }
+    end
+    sequence(:position) { |s| s }
+    association :question_group
+  end
 end

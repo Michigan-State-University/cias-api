@@ -86,6 +86,11 @@ en:
             type:
               unsupported_in_ra_session: 'Question type is not supported in Research Assistant sessions; only Single, Number, and Date are allowed'
           ra_variable_required: 'Variable name is required for Research Assistant session questions'
+          duplicated_item_variable: 'Variable names must be unique within the question'
+        answer/rank_order:
+          invalid_shape: 'must be a list of ranked items'
+          incomplete: 'must rank every item exactly once'
+          invalid_ranks: 'ranks must be each of 1..%{count} exactly once'
         question_group:
           attributes:
             formulas:
