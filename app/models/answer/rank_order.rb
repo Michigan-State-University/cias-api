@@ -32,13 +32,14 @@ class Answer::RankOrder < Answer
     return unless question.is_a?(Question::RankOrder)
 
     expected = question.question_variables.compact_blank.map(&:to_s)
-    given = rows.filter_map { |row| row['var'].presence }.map(&:to_s)
+    ranked = rows.select { |row| row['var'].present? }
+    given = ranked.map { |row| row['var'].to_s }
     if given.sort != expected.sort
       errors.add(:body, I18n.t('activerecord.errors.models.answer/rank_order.incomplete'))
       return
     end
 
-    ranks = rows.map { |row| rank_of(row['value']) }
+    ranks = ranked.map { |row| rank_of(row['value']) }
     return unless ranks.include?(nil) || ranks.sort != (1..expected.size).to_a
 
     errors.add(:body, I18n.t('activerecord.errors.models.answer/rank_order.invalid_ranks', count: expected.size))
