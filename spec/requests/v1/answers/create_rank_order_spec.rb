@@ -99,4 +99,17 @@ RSpec.describe 'POST /v1/user_sessions/:user_session_id/answers for a rank order
       expect(Answer.last.skipped).to be(true)
     end
   end
+
+  context 'when the participant skips with the placeholder row cias-web sends' do
+    let(:data) { [{ var: '', value: '' }] }
+    let(:skipped) { true }
+
+    it 'returns correct http status' do
+      expect(response).to have_http_status(:created)
+    end
+
+    it 'marks the answer as skipped' do
+      expect(Answer.last.skipped).to be(true)
+    end
+  end
 end

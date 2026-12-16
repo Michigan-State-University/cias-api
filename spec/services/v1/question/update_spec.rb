@@ -205,6 +205,20 @@ RSpec.describe V1::Question::Update do
         )
       end
     end
+
+    context 'when only the title is updated' do
+      let(:params) { { title: 'Corrected title' } }
+
+      it 'enqueues no answer options job' do
+        expect { perform_service }.not_to have_enqueued_job(UpdateJobs::AdjustQuestionAnswerOptionsReferences)
+      end
+
+      it 'keeps every answer option' do
+        perform_service
+
+        expect(question.reload.body['data'].pluck('payload')).to eq(['Old Text 1', 'Old Text 2'])
+      end
+    end
   end
 
   context 'with Grid question updates' do
@@ -419,6 +433,22 @@ RSpec.describe V1::Question::Update do
           [],
           { changed: {}, new: {}, deleted: { 'c' => 'Col C' } }
         )
+      end
+    end
+
+    context 'when only the title is updated' do
+      let(:params) { { title: 'Corrected title' } }
+
+      it 'enqueues no answer options job' do
+        expect { perform_service }.not_to have_enqueued_job(UpdateJobs::AdjustQuestionAnswerOptionsReferences)
+      end
+
+      it 'keeps every row and column' do
+        perform_service
+
+        payload = question.reload.body['data'].first['payload']
+        expect(payload['rows'].pluck('payload')).to eq(['Row 1', 'Row 2'])
+        expect(payload['columns'].pluck('payload')).to eq(['Col A', 'Col B'])
       end
     end
   end
