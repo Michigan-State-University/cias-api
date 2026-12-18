@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class V1::FolderSerializer < V1Serializer
-  attributes :id, :name, :organization_id, :parent_id, :created_at, :updated_at
+  attributes :id, :name, :organization_id, :parent_id, :user_id, :created_at, :updated_at
 
   attribute :scope, &:scope_name
 

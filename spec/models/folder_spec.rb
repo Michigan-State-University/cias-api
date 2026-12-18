@@ -69,26 +69,34 @@ RSpec.describe Folder, type: :model do
       expect(described_class.new(name: 'Study A', organization: organization)).to be_valid
     end
 
-    it 'escapes the name once, however many times the folder is saved' do
+    it 'stores the name as plain text, without HTML tags' do
+      folder = create(:folder, user: user, name: '  R&D <b>notes</b> ')
+
+      expect(folder.reload.name).to eq('R&D notes')
+    end
+
+    it 'keeps the quotes and the angle bracket the user typed' do
+      folder = create(:folder, user: user, name: %(Kids' "a < b"))
+
+      expect(folder.reload.name).to eq(%(Kids' "a < b"))
+    end
+
+    it 'refuses a name made only of a script' do
+      expect(described_class.new(name: '<script>alert(1)</script>', user: user)).not_to be_valid
+    end
+
+    it 'keeps the name unchanged however many times the folder is saved' do
       folder = create(:folder, user: user, name: 'R&D')
-      escaped = folder.name
 
       2.times { folder.update!(updated_at: Time.current) }
 
-      expect(folder.reload.name).to eq(escaped)
+      expect(folder.reload.name).to eq('R&D')
     end
 
     it 'counts the limit on the name the user typed, not on the escaped one' do
       folder = described_class.new(name: "#{'a' * 250}&&", user: user)
 
       expect(folder).to be_valid
-    end
-
-    it 'keeps a stored folder whose escaped name is longer than the limit saveable' do
-      folder = create(:folder, user: user, name: "#{'a' * 250}&&")
-
-      expect(folder.name.length).to be > described_class::NAME_MAX_LENGTH
-      expect(folder.update(parent_id: nil)).to be true
     end
   end
 

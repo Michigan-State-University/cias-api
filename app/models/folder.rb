@@ -1,11 +1,8 @@
 # frozen_string_literal: true
 
 class Folder < ApplicationRecord
-  include SanitizationHelper
-
   MAX_DEPTH = 5
   NAME_MAX_LENGTH = 255
-  UUID_FORMAT = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
 
   has_paper_trail
 
@@ -15,7 +12,7 @@ class Folder < ApplicationRecord
   has_many :children, class_name: 'Folder', foreign_key: :parent_id, dependent: :destroy, inverse_of: :parent
   has_many :folder_interventions, dependent: :destroy
 
-  before_validation :sanitize_and_escape_name, if: :will_save_change_to_name?
+  before_validation :sanitize_name, if: :will_save_change_to_name?
 
   validates :name, presence: true
   validates :user, presence: { message: :required }, if: :user_id?
@@ -74,13 +71,13 @@ class Folder < ApplicationRecord
 
   private
 
-  def sanitize_and_escape_name
-    return if @escaped_name == name
+  def sanitize_name
+    return if @sanitized_name == name
 
     raw_name = name.to_s.strip
     @raw_name_length = raw_name.length
-    self.name = sanitize_string(raw_name)
-    @escaped_name = name
+    self.name = Loofah.fragment(raw_name).scrub!(:prune).text(encode_special_chars: false).strip
+    @sanitized_name = name
   end
 
   def name_within_limit

@@ -11,10 +11,14 @@ class V1::Folders::MoveIntervention
   end
 
   def call
-    intervention.with_lock('FOR NO KEY UPDATE') do
-      previous_rows.destroy_all
+    Folder.transaction do
+      Folder.lock_owner(folder.user_id, folder.organization_id)
 
-      FolderIntervention.create!(folder: folder, intervention: intervention)
+      intervention.with_lock('FOR NO KEY UPDATE') do
+        previous_rows.destroy_all
+
+        FolderIntervention.create!(folder: folder, intervention: intervention)
+      end
     end
   end
 

@@ -63,7 +63,10 @@ class V1::FoldersController < V1Controller
 
     authorize! :destroy, folder_load
 
-    folder_load.destroy!
+    Folder.transaction do
+      Folder.lock_owner(folder_load.user_id, folder_load.organization_id)
+      folder_load.destroy!
+    end
 
     head :no_content
   end

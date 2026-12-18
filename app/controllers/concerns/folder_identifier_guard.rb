@@ -8,7 +8,11 @@ module FolderIdentifierGuard
   def malformed_uuid?(value)
     return false if value.blank?
 
-    !value.is_a?(String) || !Folder::UUID_FORMAT.match?(value)
+    !value.is_a?(String) || uuid_type.cast(value).nil?
+  end
+
+  def uuid_type
+    @uuid_type ||= ActiveRecord::Type.lookup(:uuid, adapter: :postgresql)
   end
 
   def malformed_identifiers?(values)

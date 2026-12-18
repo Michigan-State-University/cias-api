@@ -155,6 +155,17 @@ RSpec.describe 'DELETE /v1/interventions/:intervention_id/folder', type: :reques
       expect(response).to have_http_status(:forbidden)
       expect(intervention.folder_interventions.organizational.exists?).to be true
     end
+
+    context 'with the folder_id of that folder' do
+      let(:params) { { scope: 'organization', folder_id: organization_folder.id } }
+
+      it 'refuses to unfile from a folder it can only read' do
+        request
+
+        expect(response).to have_http_status(:forbidden)
+        expect(intervention.folder_interventions.organizational.exists?).to be true
+      end
+    end
   end
 
   context 'when a view-only collaborator targets the organization folder' do

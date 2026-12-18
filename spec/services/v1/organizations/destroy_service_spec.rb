@@ -72,4 +72,23 @@ RSpec.describe V1::Organizations::Destroy, type: :request do
       expect(Folder.where(id: folder.id)).to be_empty
     end
   end
+
+  context 'when an intervention of the organization is filed in an organization folder and a personal folder' do
+    let!(:researcher) { create(:user, :confirmed, :researcher) }
+    let!(:intervention) { create(:intervention, user: researcher, organization: organization) }
+    let!(:organization_folder) { create(:folder, :organization_folder, organization: organization) }
+    let!(:personal_folder) { create(:folder, user: researcher) }
+
+    before do
+      create(:folder_intervention, folder: organization_folder, intervention: intervention)
+      create(:folder_intervention, folder: personal_folder, intervention: intervention)
+    end
+
+    it 'drops the organization filing and keeps the personal one' do
+      subject
+
+      expect(intervention.reload.organization_id).to be_nil
+      expect(FolderIntervention.where(intervention_id: intervention.id).pluck(:folder_id)).to eq([personal_folder.id])
+    end
+  end
 end

@@ -161,6 +161,25 @@ RSpec.describe 'GET /v1/interventions with folder filters', type: :request do
     end
   end
 
+  context 'when folder_id belongs to someone else and holds an intervention the user can see' do
+    let(:collaborator) { create(:user, :confirmed, :researcher) }
+    let(:collaborator_folder) { create(:folder, user: collaborator) }
+    let(:params) { { folder_id: collaborator_folder.id } }
+
+    before do
+      create(:collaborator, user: collaborator, intervention: filed_intervention, view: true)
+      create(:folder_intervention, folder: collaborator_folder, intervention: filed_intervention)
+    end
+
+    it 'returns an empty list without revealing what the folder holds' do
+      request
+
+      expect(response).to have_http_status(:ok)
+      expect(json_response['data']).to eq([])
+      expect(json_response['interventions_size']).to eq(0)
+    end
+  end
+
   context 'when folder_id is not a uuid' do
     let(:params) { { folder_id: 'not-a-uuid' } }
 
