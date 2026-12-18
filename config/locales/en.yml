@@ -52,6 +52,20 @@ en:
           attributes:
             user:
               already_exist: 'is already a collaborator in this intervention'
+        folder:
+          attributes:
+            base:
+              exactly_one_owner: 'must belong either to a user or to an organization'
+            parent:
+              different_owner: 'must belong to the same user or organization as the folder'
+              cycle: 'cannot be the folder itself or one of its subfolders'
+              too_deep: 'cannot nest folders deeper than %{max_depth} levels'
+            name:
+              taken: 'has already been taken'
+        folder_intervention:
+          attributes:
+            folder:
+              organization_mismatch: 'belongs to a different organization than the intervention'
         intervention:
           attributes:
             cat_mh_resources: "Session with id=%{session_id} must contains cat_mh_language_id, cat_mh_population_id, cat_mh_time_frame_id, test_types, ERROR_FLAG:CatMhSessionInvalid"
@@ -137,6 +151,17 @@ en:
               already_exists: 'This intervention link has already been taken'
       messages:
         undestroyable: Forbidden operation
+  folders:
+    errors:
+      ambiguous_owner: 'A folder belongs either to a user or to an organization, never to both'
+      malformed_id: 'Identifier must be a valid UUID'
+      nothing_to_update: 'Nothing to update'
+      missing_record: 'The folder or the intervention no longer exists'
+    interventions:
+      unknown_scope: 'Scope must be one of: %{scopes}'
+      missing_folder_id: 'folder_id is required'
+      invisible_to_owner: 'The owner of this folder has no access to this intervention'
+      folder_and_unfiled: 'folder_id and unfiled cannot be used together'
   interventions:
     invitations:
       wrong_intervention_type: "Wrong type of the invitation for selected object"

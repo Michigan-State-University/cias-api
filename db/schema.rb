@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gin"
   enable_extension "pg_catalog.plpgsql"
@@ -299,6 +299,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_120100) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["day_id"], name: "index_events_on_day_id"
+  end
+
+  create_table "folder_interventions", id: :uuid, default: -> { "uuid_generate_v4()" }, force: :cascade do |t|
+    t.uuid "folder_id", null: false
+    t.uuid "intervention_id", null: false
+    t.uuid "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["folder_id"], name: "index_folder_interventions_on_folder_id"
+    t.index ["intervention_id"], name: "index_folder_interventions_on_intervention_id"
+    t.index ["user_id"], name: "index_folder_interventions_on_user_id"
+    t.index ["intervention_id", "user_id"], name: "index_folder_interventions_one_personal_per_user", unique: true, where: "(user_id IS NOT NULL)"
+    t.index ["intervention_id"], name: "index_folder_interventions_one_per_organization", unique: true, where: "(user_id IS NULL)"
+  end
+
+  create_table "folders", id: :uuid, default: -> { "uuid_generate_v4()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.uuid "user_id"
+    t.uuid "organization_id"
+    t.uuid "parent_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "organization_id, COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'::uuid), lower((name)::text)", name: "index_folders_on_organization_id_and_parent_and_lower_name", unique: true, where: "(organization_id IS NOT NULL)"
+    t.index "user_id, COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'::uuid), lower((name)::text)", name: "index_folders_on_user_id_and_parent_and_lower_name", unique: true, where: "(user_id IS NOT NULL)"
+    t.index ["parent_id"], name: "index_folders_on_parent_id"
+    t.check_constraint "num_nonnulls(user_id, organization_id) = 1", name: "folders_exactly_one_owner"
+    t.check_constraint "parent_id IS NULL OR parent_id <> id", name: "folders_parent_is_not_self"
   end
 
   create_table "generated_reports", id: :uuid, default: -> { "uuid_generate_v4()" }, force: :cascade do |t|
@@ -1245,6 +1272,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_120100) do
   add_foreign_key "downloaded_reports", "generated_reports"
   add_foreign_key "downloaded_reports", "users"
   add_foreign_key "events", "days"
+  add_foreign_key "folder_interventions", "folders", on_delete: :cascade
+  add_foreign_key "folder_interventions", "interventions", on_delete: :cascade
+  add_foreign_key "folder_interventions", "users", on_delete: :cascade
+  add_foreign_key "folders", "folders", column: "parent_id", on_delete: :cascade
+  add_foreign_key "folders", "organizations", on_delete: :cascade
+  add_foreign_key "folders", "users", on_delete: :cascade
   add_foreign_key "google_languages", "google_tts_languages"
   add_foreign_key "hfhs_patient_details", "users", column: "drafted_by_id", on_delete: :nullify
   add_foreign_key "intervention_accesses", "interventions"
