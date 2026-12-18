@@ -7,6 +7,10 @@ RSpec.describe Question::ExternalLink, type: :model do
     it { should belong_to(:question_group) }
     it { should be_valid }
 
+    it 'defaults interpolate_variables setting to false' do
+      expect(question_external_link.settings['interpolate_variables']).to be(false)
+    end
+
     describe 'validation of question assignments' do
       let(:question) { build(:question_external_link, question_group: question_group) }
 
@@ -51,6 +55,106 @@ RSpec.describe Question::ExternalLink, type: :model do
 
         it 'returns correct amount of variables' do
           expect(question_external_link.question_variables.size).to eq 1
+        end
+      end
+
+      describe '#prepare_to_display' do
+        let(:template_url) { 'https://example.com/m/3?t=.:ra.code:.&arm=.:arm:.' }
+        let(:interpolate_variables) { true }
+        let(:question_external_link) do
+          create(
+            :question_external_link,
+            settings: described_class.assign_default_values('settings').merge('interpolate_variables' => interpolate_variables),
+            body: {
+              data: [{ payload: template_url }],
+              variable: { name: 'external_link_var' }
+            }
+          )
+        end
+
+        context 'when interpolate_variables is false' do
+          let(:interpolate_variables) { false }
+
+          it 'leaves the payload unchanged' do
+            question_external_link.prepare_to_display('ra.code' => '482917', 'arm' => 'intervention')
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq(template_url)
+          end
+        end
+
+        context 'when interpolate_variables is missing from legacy settings' do
+          before do
+            question_external_link.settings = question_external_link.settings.except('interpolate_variables')
+          end
+
+          it 'leaves the payload unchanged' do
+            question_external_link.prepare_to_display('ra.code' => '482917', 'arm' => 'intervention')
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq(template_url)
+          end
+        end
+
+        context 'when answers_var_values is nil' do
+          it 'leaves the payload unchanged' do
+            question_external_link.prepare_to_display(nil)
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq(template_url)
+          end
+        end
+
+        context 'when interpolate_variables is true' do
+          it 'interpolates safe string and numeric variables into query values without persisting' do
+            question_external_link.prepare_to_display('ra.code' => 482_917, 'arm' => 'group_a-1')
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://example.com/m/3?t=482917&arm=group_a-1')
+            expect(question_external_link.reload.body.dig('data', 0, 'payload')).to eq(template_url)
+          end
+
+          it 'replaces missing variables with empty string even when var hash is empty' do
+            question_external_link.prepare_to_display({})
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://example.com/m/3?t=&arm=')
+          end
+
+          it 'blocks name and cross-session name variables' do
+            question_external_link.body['data'][0]['payload'] = 'https://example.com/m/3?a=.:name:.&b=.:s1.name:.&c=.:ra.code:.'
+            question_external_link.prepare_to_display('name' => 'Jane', 's1.name' => 'Jane', 'ra.code' => 'FROG27')
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://example.com/m/3?a=&b=&c=FROG27')
+          end
+
+          it 'rejects unsafe characters, overlong values, and non-scalar values' do
+            question_external_link.body['data'][0]['payload'] = 'https://example.com/m/3?a=.:email:.&b=.:full_name:.&c=.:long:.&d=.:obj:.'
+            question_external_link.prepare_to_display(
+              'email' => 'a@b.com',
+              'full_name' => 'Jane Doe',
+              'long' => 'a' * 65,
+              'obj' => { 'name' => 'Jane' }
+            )
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://example.com/m/3?a=&b=&c=&d=')
+          end
+
+          it 'does not interpolate placeholders in path or query keys and preserves untouched params' do
+            question_external_link.body['data'][0]['payload'] = 'https://example.com/.:path:.?flag&note=hello%20world&.:key:.=.:ra.code:.'
+            question_external_link.prepare_to_display('path' => 'secret', 'key' => 'k', 'ra.code' => '482917')
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://example.com/.:path:.?flag&note=hello%20world&.:key:.=482917')
+          end
+
+          it 'ignores non-HTTP schemes, host placeholders, and malformed URLs without raising' do
+            question_external_link.body['data'][0]['payload'] = 'javascript:alert(1)?t=.:ra.code:.'
+            question_external_link.prepare_to_display('ra.code' => '482917')
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('javascript:alert(1)?t=.:ra.code:.')
+
+            question_external_link.body['data'][0]['payload'] = 'https://.:host:..example.com/m/3?t=.:ra.code:.'
+            question_external_link.prepare_to_display('host' => 'evil', 'ra.code' => '482917')
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://.:host:..example.com/m/3?t=.:ra.code:.')
+
+            question_external_link.body['data'][0]['payload'] = 'https://example.com/bad url?t=.:ra.code:.'
+            question_external_link.prepare_to_display('ra.code' => '482917')
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://example.com/bad url?t=.:ra.code:.')
+          end
         end
       end
     end

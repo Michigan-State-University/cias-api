@@ -747,6 +747,50 @@ RSpec.describe 'GET /v1/user_session/:user_session_id/question', type: :request 
         end
       end
     end
+
+    context 'when Question::ExternalLink has interpolate_variables enabled' do
+      let!(:ra_session) { create(:ra_session, intervention: intervention, variable: 'ra') }
+      let!(:ra_group) { create(:question_group, session: ra_session) }
+      let!(:ra_question) { create(:question_number, question_group: ra_group) }
+      let!(:ra_user_session) do
+        create(:ra_user_session, session: ra_session, user: participant, fulfilled_by: researcher, user_intervention: user_int)
+      end
+      let!(:ra_answer) do
+        create(:answer_number, question: ra_question, user_session: ra_user_session,
+                               body: { data: [{ var: 'code', value: '482917' }] })
+      end
+      let!(:first_answer) { create(:answer_single, question: question, user_session: user_session) }
+      let!(:external_link_question) do
+        create(
+          :question_external_link,
+          question_group: question_group,
+          position: question.position + 1,
+          settings: {
+            image: false,
+            video: false,
+            title: true,
+            subtitle: true,
+            narrator_skippable: false,
+            start_autofinish_timer: false,
+            interpolate_variables: true
+          },
+          body: {
+            data: [{ payload: 'https://example.com/m/3?t=.:ra.code:.' }],
+            variable: { name: 'ext_link' }
+          }
+        )
+      end
+
+      before do
+        get v1_user_session_questions_url(user_session.id), headers: user.create_new_auth_token
+      end
+
+      it 'interpolates cross-session query params without mutating the stored question' do
+        expect(json_response['data']['id']).to eq(external_link_question.id)
+        expect(json_response['data']['attributes']['body']['data'][0]['payload']).to eq('https://example.com/m/3?t=482917')
+        expect(external_link_question.reload.body.dig('data', 0, 'payload')).to eq('https://example.com/m/3?t=.:ra.code:.')
+      end
+    end
   end
 
   context 'UserSession::CatMh' do
