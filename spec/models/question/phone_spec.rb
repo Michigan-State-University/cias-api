@@ -14,6 +14,16 @@ RSpec.describe Question::Phone, type: :model do
       it_behaves_like 'can be assigned to classic session'
     end
 
+    describe 'default settings' do
+      it 'enables the preferred time question' do
+        expect(described_class.new.settings['preferred_time']).to be true
+      end
+
+      it 'keeps required default' do
+        expect(described_class.new.settings['required']).to be true
+      end
+    end
+
     describe 'instance methods' do
       let(:question_phone) { create(:question_phone) }
 
