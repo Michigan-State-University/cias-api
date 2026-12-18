@@ -23,10 +23,14 @@ class UserSession < ApplicationRecord
       answer.body_data.each do |obj|
         next if obj['var'].blank?
 
-        key = include_session_var ? "#{session.variable}.#{obj['var'].tr('/', '')}" : obj['var'].tr('/', '')
-        var_values[key] = map_to_numeric_value(obj, answer)
+        var_values[var_key(obj['var'], include_session_var)] = map_to_numeric_value(obj, answer)
       end
     end
+  end
+
+  def var_key(name, include_session_var)
+    key = name.tr('/', '')
+    include_session_var ? "#{session.variable}.#{key}" : key
   end
 
   def map_to_numeric_value(obj, answer)
