@@ -108,7 +108,7 @@ module SmsHelper
   end
 
   def time_ranges_defined_by_user
-    @time_ranges_defined_by_user ||= if value_provided_by_the_user.present?
+    @time_ranges_defined_by_user ||= if value_provided_by_the_user.present? && phone_answer.preferred_time_enabled?
                                        value_provided_by_the_user['time_ranges']
                                      else
                                        ''
