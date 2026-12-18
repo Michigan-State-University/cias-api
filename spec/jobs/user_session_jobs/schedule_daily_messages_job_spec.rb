@@ -229,6 +229,68 @@ RSpec.describe UserSessionJobs::ScheduleDailyMessagesJob, type: :job do
       end
     end
 
+    context 'when the participant answered a Phone question with time ranges' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let!(:question_group_initial) do
+        build(:question_group_initial,
+              formulas: [],
+              sms_schedule: {
+                day_of_period: ['1'],
+                questions_per_day: 1,
+                time: {
+                  exact: '8:00 AM'
+                }
+              })
+      end
+      let!(:question_sms_information) { create(:question_sms_information, question_group: question_group_initial) }
+      let!(:classic_session) { create(:session, intervention: intervention) }
+      let!(:classic_user_session) { create(:user_session, session: classic_session, user: user, user_intervention: user_intervention) }
+      let!(:question_phone) { create(:question_phone, question_group: create(:question_group, session: classic_session)) }
+      let!(:phone_answer) do
+        create(:answer_phone, user_session: classic_user_session, question: question_phone,
+                              body: {
+                                'data' => [
+                                  {
+                                    'var' => 'phone',
+                                    'value' => {
+                                      'iso' => 'US',
+                                      'number' => '202-555-0173',
+                                      'prefix' => '+1',
+                                      'confirmed' => true,
+                                      'time_ranges' => [{ 'from' => '20', 'to' => '22' }]
+                                    }
+                                  }
+                                ]
+                              })
+      end
+
+      let(:scheduled_hour) do
+        enqueued = ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] == UserSessionJobs::SendQuestionSmsJob }
+        Time.zone.at(enqueued.first[:at]).in_time_zone(ENV['CSV_TIMESTAMP_TIME_ZONE'] || user.time_zone).hour
+      end
+
+      context 'when the preferred time question is switched on' do
+        it 'schedules inside the range chosen by the participant' do
+          travel_to week_day.call(1).change({ hour: 7 }) do
+            subject
+            expect(scheduled_hour).to be_between(20, 22)
+          end
+        end
+      end
+
+      context 'when the preferred time question is switched off' do
+        before { question_phone.update!(settings: question_phone.settings.merge('preferred_time' => false)) }
+
+        it 'ignores the stored time ranges and keeps the question group schedule' do
+          travel_to week_day.call(1).change({ hour: 7 }) do
+            subject
+            expect(scheduled_hour).to eq(8)
+          end
+        end
+      end
+    end
+
     context 'when multiple question groups are created without any formulas, scheduled for the same day and one question per day' do
       let!(:question_group_initial) do
         build(:question_group_initial,

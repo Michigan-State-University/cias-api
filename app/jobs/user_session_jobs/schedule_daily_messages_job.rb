@@ -47,7 +47,7 @@ class UserSessionJobs::ScheduleDailyMessagesJob < ApplicationJob
 
       positions_to_be_send.each_with_index do |position, index|
         question = question_group.questions.find_by(position: position)
-        time_to_send = calculate_question_sending_time(get_proper_sending_period(@user_session.user_intervention, question_group.sms_schedule),
+        time_to_send = calculate_question_sending_time(get_proper_sending_period(question_group.sms_schedule),
                                                        questions_per_day, index)
         questions_to_be_send_today << { question: question, time_to_send: time_to_send }
       end
@@ -128,10 +128,15 @@ class UserSessionJobs::ScheduleDailyMessagesJob < ApplicationJob
     end
   end
 
-  def get_proper_sending_period(user_intervention, question_group_schedule)
-    if user_intervention.phone_answers.any? && !question_group_schedule['overwrite_user_time_settings']
-      phone_answer = user_intervention.phone_answers.first
-      time_range = phone_answer.migrated_body.dig('data', 0, 'value', 'time_ranges')&.sample
+  def phone_answer
+    return @phone_answer if defined?(@phone_answer)
+
+    @phone_answer = @user_session.user_intervention.phone_answers.includes(:question).first
+  end
+
+  def get_proper_sending_period(question_group_schedule)
+    if phone_answer.present? && !question_group_schedule['overwrite_user_time_settings']
+      time_range = phone_answer.preferred_time_enabled? ? phone_answer.migrated_body.dig('data', 0, 'value', 'time_ranges')&.sample : nil
 
       if time_range
         {
