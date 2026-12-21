@@ -167,4 +167,86 @@ RSpec.describe V1::Question::Update, type: :service do
       )
     end
   end
+
+  describe 'naming an item in a later save' do
+    def with_unnamed_row(payloads)
+      question.body['data'] = payloads.map do |payload, name|
+        { 'id' => SecureRandom.uuid, 'payload' => payload, 'variable' => { 'name' => name } }
+      end
+      question.save!
+      question
+    end
+
+    def save(rows)
+      perform_enqueued_jobs { described_class.call(question, params_for(body: { data: rows })) }
+    end
+
+    it 'keeps the labels of picture-only items when the added item gets a name' do
+      with_unnamed_row([['', 'rank_cat'], ['', 'rank_dog'], ['', '']])
+      host = host_with_reflection_block(question)
+      rows = rows_of(question)
+      rows[2]['payload'] = 'Exercise'
+      rows[2]['variable']['name'] = 'rank_ex'
+
+      save(rows)
+
+      labels = reflections_of(host).select { |variable, _, _| %w[rank_cat rank_dog].include?(variable) }
+      expect(labels.map(&:third)).to all(start_with(' - '))
+    end
+
+    it 'gives the newly named item and every other item a reflection for each rank' do
+      with_unnamed_row([['Sleep', 'rank_sleep'], ['Food', 'rank_food'], ['', '']])
+      host = host_with_reflection_block(question)
+      rows = rows_of(question)
+      rows[2]['payload'] = 'Exercise'
+      rows[2]['variable']['name'] = 'rank_ex'
+
+      save(rows)
+
+      expect(reflections_of(host).map { |variable, value, _| [variable, value] })
+        .to match_array(%w[rank_sleep rank_food rank_ex].product(%w[1 2 3]))
+    end
+
+    it 'drops the reflections of an item whose name is cleared' do
+      host = host_with_reflection_block(question)
+      rows = rows_of(question)
+      rows[2]['variable']['name'] = ''
+
+      save(rows)
+
+      expect(reflections_of(host).map { |variable, value, _| [variable, value] })
+        .to match_array(%w[rank_sleep rank_food].product(%w[1 2]))
+    end
+
+    it 'adds no duplicate reflection when a name is cleared and given back' do
+      host = host_with_reflection_block(question)
+      rows = rows_of(question)
+      rows[2]['variable']['name'] = ''
+      save(rows)
+
+      back = rows_of(question.reload)
+      back[2]['variable']['name'] = 'rank_exercise'
+      save(back)
+
+      pairs = reflections_of(host).map { |variable, value, _| [variable, value] }
+      expect(pairs.tally.values).to all(eq(1))
+      expect(pairs).to match_array(%w[rank_sleep rank_food rank_exercise].product(%w[1 2 3]))
+    end
+
+    it 'adds no duplicate reflection when one name is cleared and another given in one save' do
+      host = host_with_reflection_block(question)
+      rows = rows_of(question)
+      rows[2]['variable']['name'] = ''
+      save(rows)
+
+      mixed = rows_of(question.reload)
+      mixed[2]['variable']['name'] = 'rank_study'
+      mixed[1]['variable']['name'] = ''
+      save(mixed)
+
+      pairs = reflections_of(host).map { |variable, value, _| [variable, value] }
+      expect(pairs.tally.values).to all(eq(1))
+      expect(pairs).to match_array(%w[rank_sleep rank_study].product(%w[1 2]))
+    end
+  end
 end
