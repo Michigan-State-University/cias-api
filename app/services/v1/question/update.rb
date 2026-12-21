@@ -276,6 +276,10 @@ class V1::Question::Update
 
     if old_size == new_size
       changed = detector.detect_changes(old_options, new_options)
+      if question.is_a?(Question::RankOrder)
+        new_added = detector.detect_newly_named_options(old_options, new_options)
+        deleted = detector.detect_unnamed_options(old_options, new_options)
+      end
     elsif old_size < new_size
       new_added = detector.detect_new_options(old_options, new_options)
     elsif old_size > new_size

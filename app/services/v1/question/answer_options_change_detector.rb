@@ -11,6 +11,10 @@ class V1::Question::AnswerOptionsChangeDetector
 
   delegate :detect_new_options, to: :detector_service
 
+  delegate :detect_newly_named_options, to: :detector_service
+
+  delegate :detect_unnamed_options, to: :detector_service
+
   delegate :detect_deleted_options, to: :detector_service
 
   delegate :detect_column_changes, to: :detector_service

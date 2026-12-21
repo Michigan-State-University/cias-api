@@ -233,7 +233,7 @@ module V1::VariableReferences::AnswerOptions::PayloadNormalizer
     return [] if items.empty?
 
     new_variables = new_answer_options.filter_map { |option| option['variable'].presence }
-    previous_size = items.size - new_variables.size
+    previous_size = new_answer_options.filter_map { |option| option['previous_size'] }.min || (items.size - new_variables.size)
 
     items.flat_map do |item|
       ranks = new_variables.include?(item['variable']) ? (1..items.size) : ((previous_size + 1)..items.size)
