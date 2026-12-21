@@ -5,7 +5,7 @@ class Question::Phone < Question
 
   def self.assign_default_values(attr)
     super.merge(
-      { 'required' => true }
+      { 'required' => true, 'preferred_time' => true }
     )
   end
 

@@ -455,6 +455,27 @@ RSpec.describe Intervention::Csv::Harvester, type: :model do
                                        answer.user_session.answers.first.created_at, nil, nil, nil]]
         end
 
+        context 'with a time zone but no time ranges' do
+          let!(:answer_body) do
+            {
+              'data' => [
+                {
+                  'var' => 'phone',
+                  'value' => { 'iso' => 'PL', 'number' => '123123123', 'prefix' => '+48', 'confirmed' => true, 'timezone' => 'Europe/Warsaw' }
+                }
+              ]
+            }
+          end
+          let!(:answer) { create(:answer_phone, question: question, body: answer_body, user_session: user_session) }
+
+          it 'keeps the time zone in the csv' do
+            subject.collect
+            expect(subject.rows).to eq [[answer.user_session.user_id.to_s, answer.user_session.user.email.to_s,
+                                         '{provided_number => +48123123123, timezone => Europe/Warsaw}',
+                                         answer.user_session.answers.first.created_at, nil, nil, nil]]
+          end
+        end
+
         context 'with selected time ranges' do
           let!(:answer_body) do
             {
