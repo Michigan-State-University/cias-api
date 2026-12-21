@@ -135,24 +135,24 @@ class UserSessionJobs::ScheduleDailyMessagesJob < ApplicationJob
   end
 
   def get_proper_sending_period(question_group_schedule)
-    if phone_answer.present? && !question_group_schedule['overwrite_user_time_settings']
-      time_range = phone_answer.preferred_time_enabled? ? phone_answer.migrated_body.dig('data', 0, 'value', 'time_ranges')&.sample : nil
+    time_range = participant_time_range unless question_group_schedule['overwrite_user_time_settings']
+    time_range ||= TimeRange.default_range if question_group_schedule['time'].blank?
+    return question_group_schedule unless time_range
 
-      if time_range
-        {
-          'time' => {
-            'range' => {
-              'from' => "#{time_range['from']}:00",
-              'to' => "#{time_range['to']}:00"
-            }
-          }
+    {
+      'time' => {
+        'range' => {
+          'from' => "#{time_range['from']}:00",
+          'to' => "#{time_range['to']}:00"
         }
-      else
-        question_group_schedule
-      end
-    else
-      question_group_schedule
-    end
+      }
+    }
+  end
+
+  def participant_time_range
+    return if phone_answer.blank? || !phone_answer.preferred_time_enabled?
+
+    phone_answer.migrated_body.dig('data', 0, 'value', 'time_ranges')&.sample
   end
 
   def get_positions_to_be_send(question_group, questions_per_day)

@@ -289,6 +289,50 @@ RSpec.describe UserSessionJobs::ScheduleDailyMessagesJob, type: :job do
           end
         end
       end
+
+      context 'when the question group overwrites the participant time settings' do
+        let!(:question_group_initial) do
+          build(:question_group_initial,
+                formulas: [],
+                sms_schedule: {
+                  day_of_period: ['1'],
+                  questions_per_day: 1,
+                  overwrite_user_time_settings: true,
+                  time: {
+                    exact: '8:00 AM'
+                  }
+                })
+        end
+
+        it 'keeps the question group schedule even with the preferred time question switched on' do
+          travel_to week_day.call(1).change({ hour: 7 }) do
+            subject
+            expect(scheduled_hour).to eq(8)
+          end
+        end
+      end
+
+      context 'when the question group has no time and the preferred time question is switched off' do
+        let!(:default_time_range) { create(:time_range, from: 12, to: 17, default: true, label: :afternoon) }
+        let!(:question_group_initial) do
+          build(:question_group_initial,
+                formulas: [],
+                sms_schedule: {
+                  day_of_period: ['1'],
+                  questions_per_day: 1,
+                  time: {}
+                })
+        end
+
+        before { question_phone.update!(settings: question_phone.settings.merge('preferred_time' => false)) }
+
+        it 'schedules inside the default time range' do
+          travel_to week_day.call(1).change({ hour: 7 }) do
+            subject
+            expect(scheduled_hour).to be_between(12, 17)
+          end
+        end
+      end
     end
 
     context 'when multiple question groups are created without any formulas, scheduled for the same day and one question per day' do
