@@ -24,3 +24,8 @@ desc 'Expire Aztec-code drafts nobody confirmed'
 task hfhs_clear_abandoned_patient_details: :environment do
   Hfhs::ClearAbandonedPatientDetailsJob.perform_later
 end
+
+desc 'Reconcile participant uploads the scanner left behind (called by the Heroku scheduler add-on)'
+task participant_uploads_reconcile: :environment do
+  ParticipantUploads::ReconcileJob.perform_later
+end
