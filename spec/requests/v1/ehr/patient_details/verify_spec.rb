@@ -95,6 +95,16 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
         end
       end
 
+      context 'when the patient identifier type is not set' do
+        include_context 'with environment variables', { 'EPIC_ON_FHIR_SYSTEM_IDENTIFIER' => '' }
+
+        it 'answers 503 without naming the setting' do
+          expect(response).to have_http_status(:service_unavailable)
+          expect(response.parsed_body['message']).to eq(I18n.t('ehr.error.settings_unavailable'))
+          expect(response.body).not_to include('EPIC_ON_FHIR_SYSTEM_IDENTIFIER')
+        end
+      end
+
       context 'when both keys are sent' do
         let(:params) do
           ehr_patient_data = super()[:ehr_patient_data]

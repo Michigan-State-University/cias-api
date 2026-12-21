@@ -490,6 +490,7 @@ en:
       patient:
         identifier_missing: "The patient record returned by the third-party tool is missing the required identifier. Please contact our support team."
         draft_not_found: "This scan can no longer be confirmed. Please scan the code again or enter your details manually."
+      settings_unavailable: "Patient verification is temporarily unavailable. Please contact our support team."
   phone_verification: "Your CIAS verification code is: %{verification_code}"
   sms:
     wrong_message: 'You have entered an incorrect code. Please try again.'

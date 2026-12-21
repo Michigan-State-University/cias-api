@@ -20,6 +20,7 @@ es:
       button_text: Visitar el panel
   ehr:
     error:
+      settings_unavailable: "La verificación del paciente no está disponible temporalmente. Póngase en contacto con nuestro equipo de soporte."
       session:
         not_allowed: "El escaneo de un código no está disponible en esta sesión."
         verify_not_allowed: "La verificación del paciente no está disponible en esta sesión."

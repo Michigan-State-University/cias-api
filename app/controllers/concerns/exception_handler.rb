@@ -106,6 +106,11 @@ module ExceptionHandler
       render json: msg(exc), status: :unprocessable_content
     end
 
+    rescue_from Ehr::Settings::MissingSettingError, Ehr::Settings::InvalidSettingError do |exc|
+      Sentry.capture_exception(exc)
+      render json: { message: I18n.t('ehr.error.settings_unavailable') }, status: :service_unavailable
+    end
+
     rescue_from ConcurrentEditException do |exc|
       render json: msg(exc), status: :unprocessable_content
     end

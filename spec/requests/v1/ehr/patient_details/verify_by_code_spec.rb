@@ -485,15 +485,25 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
         end
       end
 
-      # Not rescued into a 4xx: sentry-rails reports it, and every scan fails until the setting is fixed.
       context 'when a barcode setting is not a usable regular expression' do
         include_context 'with environment variables', { 'EHR_BARCODE_PATIENT_ID_PATTERN' => '[' }
 
-        it 'raises the setting error without asking Epic' do
+        before do
           allow(Api::EpicOnFhir::PatientSearch).to receive(:call)
+          allow(Sentry).to receive(:capture_exception)
+          request
+        end
 
-          expect { request }.to raise_error(Ehr::Settings::InvalidSettingError, /EHR_BARCODE_PATIENT_ID_PATTERN/)
+        it 'answers 503 without asking Epic' do
+          expect(response).to have_http_status(:service_unavailable)
+          expect(response.parsed_body['message']).to eq(I18n.t('ehr.error.settings_unavailable'))
           expect(Api::EpicOnFhir::PatientSearch).not_to have_received(:call)
+        end
+
+        it 'reports the setting by name to Sentry, never to the participant' do
+          expect(Sentry).to have_received(:capture_exception)
+            .with(an_instance_of(Ehr::Settings::InvalidSettingError).and(having_attributes(message: /EHR_BARCODE_PATIENT_ID_PATTERN/)))
+          expect(response.body).not_to include('EHR_BARCODE_PATIENT_ID_PATTERN')
         end
       end
 
