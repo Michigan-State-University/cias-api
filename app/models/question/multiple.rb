@@ -65,11 +65,9 @@ class Question::Multiple < Question
     return [] if data.blank?
 
     data.map do |row|
-      var_name = row.dig('variable', 'name').presence || row.dig(:variable, :name).presence
-      payload_text = row['payload'] || row[:payload]
-      value = row.dig('variable', 'value') || row.dig(:variable, :value)
+      row = row.with_indifferent_access if row.is_a?(Hash)
 
-      { 'name' => var_name, 'payload' => payload_text, 'value' => value }
+      { 'name' => row.dig('variable', 'name').presence, 'payload' => row['payload'], 'value' => row.dig('variable', 'value') }
     end
   end
 end

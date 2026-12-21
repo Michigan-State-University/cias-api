@@ -11,6 +11,10 @@ class V1::Question::AnswerOptionsChangeDetector
 
   delegate :detect_new_options, to: :detector_service
 
+  delegate :detect_newly_named_options, to: :detector_service
+
+  delegate :detect_unnamed_options, to: :detector_service
+
   delegate :detect_deleted_options, to: :detector_service
 
   delegate :detect_column_changes, to: :detector_service
@@ -25,6 +29,8 @@ class V1::Question::AnswerOptionsChangeDetector
     @detector_service ||= case question
                           when ::Question::Single
                             V1::Question::AnswerOptionsChangeDetectors::SingleDetector.new(question)
+                          when ::Question::RankOrder
+                            V1::Question::AnswerOptionsChangeDetectors::RankOrderDetector.new(question)
                           when ::Question::Multiple
                             V1::Question::AnswerOptionsChangeDetectors::MultipleDetector.new(question)
                           when ::Question::Grid

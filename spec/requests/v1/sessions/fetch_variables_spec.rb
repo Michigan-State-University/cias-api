@@ -106,9 +106,34 @@ RSpec.describe 'GET /v1/sessions/:id/variables/(:question_id)', type: :request d
                         %w[single multi grid number participant_report henry_ford]
       end
 
+      context 'rank order question' do
+        let!(:rank_order_question) do
+          create(:question_rank_order, question_group: question_group, subtitle: 'rank_order', position: 7)
+        end
+        let(:result) { json_response['variable_names'].flat_map { |h| h['variables'] } }
+
+        before { get v1_fetch_variables_path(id: session.id), headers: headers, params: params }
+
+        context 'with the digit only filter the branching screen uses' do
+          let(:params) { { only_digit_variables: true } }
+
+          it 'offers every item variable, because each rank is a number' do
+            expect(result).to include('rank_sleep', 'rank_food', 'rank_exercise')
+          end
+        end
+
+        context 'without a filter' do
+          let(:params) { {} }
+
+          it 'offers every item variable' do
+            expect(result).to include('rank_sleep', 'rank_food', 'rank_exercise')
+          end
+        end
+      end
+
       context 'file upload question' do
         let!(:file_upload_question) do
-          create(:question_file_upload, question_group: question_group, subtitle: 'file_upload', position: 7,
+          create(:question_file_upload, question_group: question_group, subtitle: 'file_upload', position: 8,
                                         body: { data: [{ payload: '' }], variable: { name: 'file_upload_var' } })
         end
         let(:result) { json_response['variable_names'].flat_map { |h| h['variables'] } }
