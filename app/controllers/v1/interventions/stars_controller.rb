@@ -32,7 +32,8 @@ class V1::Interventions::StarsController < V1Controller
   end
 
   def clear_cache
-    Rails.cache.delete_matched("intervention-serializer:#{current_v1_user.id}:intervention/#{intervention_load.id}-*")
-    Rails.cache.delete_matched("simple-intervention-serializer:#{current_v1_user.id}:intervention/#{intervention_load.id}-*")
+    [V1::InterventionSerializer, V1::SimpleInterventionSerializer].each do |serializer|
+      serializer.clear_user_cache(current_v1_user.id, intervention_load)
+    end
   end
 end

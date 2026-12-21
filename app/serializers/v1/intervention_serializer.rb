@@ -18,6 +18,7 @@ class V1::InterventionSerializer < V1Serializer
 
   # Bump the namespace whenever the attribute set changes, or cached entries miss the new attributes for up to a day.
   cache_options(store: Rails.cache, namespace: 'intervention-serializer-v2', expires_in: 24.hours) # temporary length, might be a subject to change
+  extend UserScopedCache
 
   # Site-neutral name of hfhs_access; both are sent for one release.
   attribute :ehr_access, &:hfhs_access
