@@ -11,6 +11,8 @@ class Intervention < ApplicationRecord
   extend DefaultValues
   include SanitizationHelper
 
+  attr_accessor :skip_organization_folder_cleanup
+
   CURRENT_VERSION = '1'
 
   belongs_to :user, inverse_of: :interventions
@@ -35,6 +37,7 @@ class Intervention < ApplicationRecord
   has_many :predefined_users, through: :predefined_user_parameters, source: :user
   has_many :tag_interventions, dependent: :destroy
   has_many :tags, through: :tag_interventions
+  has_many :folder_interventions, dependent: :destroy
 
   has_many :collaborators, dependent: :destroy, inverse_of: :intervention
   belongs_to :current_editor, class_name: 'User', optional: true
@@ -82,6 +85,10 @@ class Intervention < ApplicationRecord
   scope :only_shared_by_me, ->(user_id) { joins(:collaborators).where(user_id: user_id) }
   scope :only_not_shared_with_anyone, ->(user_id) { where.missing(:collaborators).where(user_id: user_id) }
   scope :only_starred_by_me, ->(user) { where(id: user.stars.select(:intervention_id)) }
+  scope :filter_by_folder, ->(folder) { where(id: FolderIntervention.select(:intervention_id).where(folder_id: folder.id)) }
+  scope :unfiled_for, lambda { |ability|
+    where.not(id: FolderIntervention.select(:intervention_id).where(folder_id: Folder.accessible_by(ability).select(:id)))
+  }
 
   enum :shared_to, { anyone: 'anyone', registered: 'registered', invited: 'invited' }, prefix: :shared_to
   enum :status, STATUSES
@@ -94,6 +101,7 @@ class Intervention < ApplicationRecord
   before_save :remove_short_links, if: :will_save_change_to_organization_id?
   before_save :sanitize_and_escape_name, if: :will_save_change_to_name?
   before_update :cascade_access_type_change, if: :shared_to_changed?
+  after_save :drop_organization_folder, if: -> { saved_change_to_organization_id? && !previously_new_record? && !skip_organization_folder_cleanup }
   after_update_commit :status_change, :hf_access_change
 
   def ra_session
@@ -315,5 +323,9 @@ class Intervention < ApplicationRecord
 
   def sanitize_and_escape_name
     self.name = sanitize_string(name)
+  end
+
+  def drop_organization_folder
+    folder_interventions.organizational.destroy_all
   end
 end

@@ -109,6 +109,10 @@ class User < ApplicationRecord
   # COLLABORATIONS
   has_many :collaborations, class_name: 'Collaborator', dependent: :destroy
 
+  # FOLDERS
+  has_many :folders, dependent: nil, inverse_of: :user
+  has_many :root_folders, -> { roots }, class_name: 'Folder', dependent: :destroy, inverse_of: :user
+
   # STARS
   has_many :stars, dependent: :destroy
 

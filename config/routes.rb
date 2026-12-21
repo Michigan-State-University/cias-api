@@ -60,6 +60,7 @@ Rails.application.routes.draw do
 
     resources :preview_session_users, only: :create
     resources :tags, only: :index
+    resources :folders, only: %i[index create update destroy]
 
     post 'interventions/import', to: 'interventions/transfers#import', as: :import_intervention
     post 'interventions/:id/export', to: 'interventions/transfers#export', as: :export_intervention
@@ -94,6 +95,7 @@ Rails.application.routes.draw do
         get 'permission', to: 'collaborators#show'
         post 'star', to: 'stars#create', as: :create_star
         delete 'star', to: 'stars#destroy', as: :destroy_star
+        resource :folder, only: %i[update destroy]
         resources :tags, only: %i[destroy] do
           post 'assign', on: :collection
         end
