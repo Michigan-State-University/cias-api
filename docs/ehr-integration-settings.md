@@ -22,9 +22,9 @@ The site's interface engine that takes the results (Cloverleaf for Henry Ford).
 | `HL7_RECEIVER_SSL_VERIFY` | `false`, `0` or `off` turns certificate verification off. Anything else, blank included, verifies. |
 | `HL7_RECEIVER_CA_CERT` | PEM added to the system trust store. See below. |
 
-A blank token or receiver URL stops the send with an error naming the setting, reported to Sentry.
-If the token request is refused (a wrong or blank credential), that session's results are skipped, not
-retried; Sentry gets "no token issued", which names no setting.
+A blank URL or credential stops the send before anything goes out, with an error naming the setting,
+reported to Sentry, and the job retries. If the token request is refused (a wrong credential), that
+session's results are skipped, not retried; Sentry gets "no token issued", which names no setting.
 
 To roll back certificate verification, set `HL7_RECEIVER_SSL_VERIFY=false` (`False` or `no` still
 verify). On ECS that takes the SSM change plus a new deployment of the API and worker services.

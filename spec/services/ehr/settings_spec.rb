@@ -199,6 +199,7 @@ RSpec.describe Ehr::Settings do
 
     context 'when every HL7 setting is set' do
       include_context 'with HL7 settings configured'
+      include_context 'with HL7 receiver configured'
 
       it 'neither raises nor reports' do
         expect { described_class.ensure_hl7_values! }.not_to raise_error
@@ -208,6 +209,7 @@ RSpec.describe Ehr::Settings do
 
     context 'when some HL7 settings are blank' do
       include_context 'with HL7 settings configured'
+      include_context 'with HL7 receiver configured'
       include_context 'with environment variables', { 'HL7_DOCUMENT_TYPE' => '', 'HL7_SENDING_FACILITY' => nil }
 
       let(:expected_message) do
@@ -222,8 +224,34 @@ RSpec.describe Ehr::Settings do
       end
     end
 
+    context 'when a receiver credential is blank' do
+      include_context 'with HL7 settings configured'
+      include_context 'with HL7 receiver configured'
+      include_context 'with environment variables', { 'HL7_RECEIVER_PASSWORD' => '' }
+
+      let(:expected_message) { '[Ehr::Settings] HL7 send stopped, required settings are blank: HL7_RECEIVER_PASSWORD' }
+
+      it 'reports the setting name to Sentry and the log, then raises' do
+        expect { described_class.ensure_hl7_values! }
+          .to raise_error(Ehr::Settings::MissingSettingError, expected_message)
+        expect(Sentry).to have_received(:capture_message).with(expected_message).once
+        expect(Rails.logger).to have_received(:error).with(expected_message)
+      end
+    end
+
+    context 'when a receiver credential contains HL7 delimiters' do
+      include_context 'with HL7 settings configured'
+      include_context 'with HL7 receiver configured'
+      include_context 'with environment variables', { 'HL7_RECEIVER_PASSWORD' => 'p|ss~"word' }
+
+      it 'accepts it: credentials are checked for presence only' do
+        expect { described_class.ensure_hl7_values! }.not_to raise_error
+      end
+    end
+
     context 'when HL7_REPORT_TIMEZONE is not a time zone' do
       include_context 'with HL7 settings configured'
+      include_context 'with HL7 receiver configured'
       include_context 'with environment variables', { 'HL7_REPORT_TIMEZONE' => 'Eastern' }
 
       let(:expected_message) { '[Ehr::Settings] HL7 send stopped, HL7_REPORT_TIMEZONE is not a known time zone' }
@@ -238,6 +266,7 @@ RSpec.describe Ehr::Settings do
 
     context 'when an HL7 setting would break the message' do
       include_context 'with HL7 settings configured'
+      include_context 'with HL7 receiver configured'
       include_context 'with environment variables', { 'HL7_RECEIVING_FACILITY' => 'HFH|X' }
 
       let(:expected_message) do

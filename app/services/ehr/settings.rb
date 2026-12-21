@@ -15,6 +15,16 @@ class Ehr::Settings
     HL7_REPORT_TIMEZONE
   ].freeze
 
+  # Checked for presence only: credentials may contain any character.
+  HL7_RECEIVER_REQUIRED_SETTINGS = %w[
+    HL7_RECEIVER_URL
+    HL7_RECEIVER_TOKEN_URL
+    HL7_RECEIVER_USERNAME
+    HL7_RECEIVER_PASSWORD
+    HL7_RECEIVER_CLIENT_ID
+    HL7_RECEIVER_CLIENT_SECRET
+  ].freeze
+
   # " is HL7's null marker (often a value pasted with its quotes); ^, & and \ stay allowed for HD/CWE values and OBX-5.
   UNSAFE_HL7_VALUE = /[|~\r\n"]|\A[[:space:]]|[[:space:]]\z/
 
@@ -115,7 +125,7 @@ class Ehr::Settings
     end
 
     def missing_hl7_settings
-      HL7_REQUIRED_SETTINGS.select { |name| fetch(name).nil? }
+      (HL7_REQUIRED_SETTINGS + HL7_RECEIVER_REQUIRED_SETTINGS).select { |name| fetch(name).nil? }
     end
 
     # The time zone is never written into a segment; it has its own check.

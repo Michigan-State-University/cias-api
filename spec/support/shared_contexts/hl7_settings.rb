@@ -14,3 +14,15 @@ RSpec.shared_context 'with HL7 settings configured' do
     'HL7_REPORT_TIMEZONE' => 'Eastern Time (US & Canada)'
   }
 end
+
+# Dummy receiver values for specs that run the send job's pre-check, which requires them.
+RSpec.shared_context 'with HL7 receiver configured' do
+  include_context 'with environment variables', {
+    'HL7_RECEIVER_URL' => 'https://receiver.test/hl7',
+    'HL7_RECEIVER_TOKEN_URL' => 'https://receiver.test/token',
+    'HL7_RECEIVER_USERNAME' => 'cias-user',
+    'HL7_RECEIVER_PASSWORD' => 'user-password',
+    'HL7_RECEIVER_CLIENT_ID' => 'cias-client',
+    'HL7_RECEIVER_CLIENT_SECRET' => 'client-secret'
+  }
+end

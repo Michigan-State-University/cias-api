@@ -4,6 +4,7 @@ RSpec.describe Hfhs::SendAnswersJob, type: :job do
   subject(:perform_job) { described_class.perform_now(user_session.id) }
 
   include_context 'with HL7 settings configured'
+  include_context 'with HL7 receiver configured'
 
   let_it_be(:researcher) { create(:user, :confirmed, :researcher) }
   let_it_be(:intervention) { create(:intervention, user: researcher, status: :published, shared_to: :anyone) }
@@ -88,7 +89,7 @@ RSpec.describe Hfhs::SendAnswersJob, type: :job do
     )
   end
 
-  Ehr::Settings::HL7_REQUIRED_SETTINGS.each do |setting|
+  (Ehr::Settings::HL7_REQUIRED_SETTINGS + Ehr::Settings::HL7_RECEIVER_REQUIRED_SETTINGS).each do |setting|
     context "when #{setting} is blank" do
       include_context 'with environment variables', { setting => '' }
 

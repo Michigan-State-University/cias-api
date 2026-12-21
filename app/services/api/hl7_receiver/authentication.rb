@@ -30,10 +30,10 @@ class Api::Hl7Receiver::Authentication
   def params
     {
       grant_type: 'password',
-      username: Ehr::Settings.fetch('HL7_RECEIVER_USERNAME'),
-      client_id: Ehr::Settings.fetch('HL7_RECEIVER_CLIENT_ID'),
-      client_secret: Ehr::Settings.fetch('HL7_RECEIVER_CLIENT_SECRET'),
-      password: Ehr::Settings.fetch('HL7_RECEIVER_PASSWORD')
+      username: Ehr::Settings.fetch!('HL7_RECEIVER_USERNAME'),
+      client_id: Ehr::Settings.fetch!('HL7_RECEIVER_CLIENT_ID'),
+      client_secret: Ehr::Settings.fetch!('HL7_RECEIVER_CLIENT_SECRET'),
+      password: Ehr::Settings.fetch!('HL7_RECEIVER_PASSWORD')
     }
   end
 end

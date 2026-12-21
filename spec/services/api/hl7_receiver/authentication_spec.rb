@@ -54,6 +54,20 @@ describe Api::Hl7Receiver::Authentication do
     end
   end
 
+  %w[HL7_RECEIVER_USERNAME HL7_RECEIVER_PASSWORD HL7_RECEIVER_CLIENT_ID HL7_RECEIVER_CLIENT_SECRET].each do |credential|
+    context "when #{credential} is not set" do
+      include_context 'with environment variables', { credential => nil }
+
+      before { allow(Sentry).to receive(:capture_message) }
+
+      it 'raises naming the setting before any request, and reports it to Sentry' do
+        expect { subject }.to raise_error(Ehr::Settings::MissingSettingError, "#{credential} is not set")
+        expect(a_request(:any, /.*/)).not_to have_been_made
+        expect(Sentry).to have_received(:capture_message).with("[Ehr::Settings] HL7 send stopped, #{credential} is not set").once
+      end
+    end
+  end
+
   context 'when the token endpoint returns non-200' do
     before { stub_request(:post, endpoint).to_return(status: 401, body: '') }
 
