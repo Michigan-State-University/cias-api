@@ -475,11 +475,11 @@ RSpec.describe 'POST /v1/ehr/verify_by_code and POST /v1/henry_ford/verify_by_co
 
             it_behaves_like 'a scan refused before Epic'
 
-            it 'reports the missing setting by name to Sentry and the log' do
+            it 'logs the missing setting by name, without a Sentry report per scan' do
               request
 
-              expect(Sentry).to have_received(:capture_message).with(report).once
               expect(Rails.logger).to have_received(:error).with(report)
+              expect(Sentry).not_to have_received(:capture_message)
             end
           end
         end

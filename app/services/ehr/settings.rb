@@ -108,10 +108,15 @@ class Ehr::Settings
       missing = missing_barcode_scan_settings
       return true if missing.empty?
 
-      message = "[Ehr::Settings] code scanning is on but required settings are blank: #{missing.join(', ')}"
-      Rails.logger.error(message)
-      Sentry.capture_message(message)
+      Rails.logger.error(missing_barcode_scan_settings_message(missing))
       false
+    end
+
+    def report_missing_barcode_scan_settings
+      return unless barcode_scan_enabled?
+
+      missing = missing_barcode_scan_settings
+      Sentry.capture_message(missing_barcode_scan_settings_message(missing)) if missing.any?
     end
 
     def barcode_patient_id_pattern
@@ -151,6 +156,10 @@ class Ehr::Settings
     end
 
     private
+
+    def missing_barcode_scan_settings_message(missing)
+      "[Ehr::Settings] code scanning is on but required settings are blank: #{missing.join(', ')}"
+    end
 
     def unknown_report_timezone?
       zone = fetch('HL7_REPORT_TIMEZONE')

@@ -79,7 +79,8 @@ Participants can scan the code printed on the site's patient labels instead of t
 | `EHR_BARCODE_PATIENT_ID_PATTERN` | Where the patient ID sits in the scanned text and what it may contain: a regular expression with a named group `patient_id`. Required when scanning is on. |
 | `EPIC_ON_FHIR_BARCODE_IDENTIFIER_SYSTEM` | FHIR identifier system (OID) of that patient ID. Required when scanning is on. |
 
-With scanning on, a blank required setting refuses every scan and is reported to Sentry.
+With scanning on, a blank required setting refuses every scan. It is logged on every scan and reported
+to Sentry once, when the app starts.
 
 Put the ID's rules in the group itself. Henry Ford's labels carry `<PtID>Z394</PtID>`, with an ID of up to
 10 letters or digits: `<PtID> *(?<patient_id>[A-Za-z0-9]{1,10}) *</PtID>`. A code the pattern doesn't match is

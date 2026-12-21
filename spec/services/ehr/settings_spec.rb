@@ -357,11 +357,44 @@ RSpec.describe Ehr::Settings do
 
         let(:expected_message) { "[Ehr::Settings] code scanning is on but required settings are blank: #{names}" }
 
-        it 'is false and reports the setting names to Sentry and the log' do
+        it 'is false and logs the setting names, leaving Sentry to the boot-time report' do
           expect(available).to be(false)
-          expect(Sentry).to have_received(:capture_message).with(expected_message).once
           expect(Rails.logger).to have_received(:error).with(expected_message)
+          expect(Sentry).not_to have_received(:capture_message)
         end
+      end
+    end
+  end
+
+  describe '.report_missing_barcode_scan_settings' do
+    include_context 'with barcode settings configured'
+
+    before { allow(Sentry).to receive(:capture_message) }
+
+    it 'reports nothing when the required settings are set' do
+      described_class.report_missing_barcode_scan_settings
+
+      expect(Sentry).not_to have_received(:capture_message)
+    end
+
+    context 'when the flag is on and a required setting is blank' do
+      include_context 'with environment variables', { 'EHR_BARCODE_SCAN_FEATURE_ENABLED' => '1', 'EHR_BARCODE_PATIENT_ID_PATTERN' => '' }
+
+      it 'reports the setting name to Sentry once' do
+        described_class.report_missing_barcode_scan_settings
+
+        expect(Sentry).to have_received(:capture_message)
+          .with('[Ehr::Settings] code scanning is on but required settings are blank: EHR_BARCODE_PATIENT_ID_PATTERN').once
+      end
+    end
+
+    context 'when the flag is off and a required setting is blank' do
+      include_context 'with environment variables', { 'EHR_BARCODE_SCAN_FEATURE_ENABLED' => nil, 'EHR_BARCODE_PATIENT_ID_PATTERN' => '' }
+
+      it 'reports nothing: off is a normal state' do
+        described_class.report_missing_barcode_scan_settings
+
+        expect(Sentry).not_to have_received(:capture_message)
       end
     end
   end
