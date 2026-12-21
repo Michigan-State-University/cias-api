@@ -95,6 +95,18 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
         end
       end
 
+      context 'when both keys are sent' do
+        let(:params) do
+          ehr_patient_data = super()[:ehr_patient_data]
+          { hfhs_patient_data: ehr_patient_data.merge(first_name: 'Stale'), ehr_patient_data: ehr_patient_data, session_id: session.id }
+        end
+
+        it 'uses the new key' do
+          expect(response).to have_http_status(:ok)
+          expect(user.reload.hfhs_patient_detail.provided_first_name).to eq(hfhs_data.first_name)
+        end
+      end
+
       # sentry-rails copies these instrumented params into breadcrumbs and span data of every traced request
       context 'when Rails instruments the request' do
         let(:instrumented_params) { [] }

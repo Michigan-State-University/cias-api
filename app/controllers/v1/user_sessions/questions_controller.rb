@@ -46,7 +46,7 @@ class V1::UserSessions::QuestionsController < V1Controller
     response = serialized_hash(data[:question]).merge({ answer: serialized_hash(data[:answer], Answer)[:data] })
     if current_v1_user.hfhs_patient_detail_id?
       patient_detail = serialized_hash(current_v1_user.hfhs_patient_detail, HfhsPatientDetail)[:data][:attributes]
-      # hfhs_patient_detail is the old name, sent for one release.
+      # TODO: stop sending hfhs_patient_detail, the old name, once its one-release window ends.
       response = response.merge(ehr_patient_detail: patient_detail, hfhs_patient_detail: patient_detail)
     end
     response

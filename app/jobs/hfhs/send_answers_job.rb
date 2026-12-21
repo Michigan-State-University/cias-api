@@ -5,7 +5,7 @@ class Hfhs::SendAnswersJob < ApplicationJob
 
   def perform(user_session_id)
     user_session = UserSession.find_by(id: user_session_id)
-    return if user_session.nil? || test_run?(user_session) || unverified_patient?(user_session)
+    return if user_session.nil? || test_run?(user_session) || unverified_patient?(user_session) || nothing_to_send?(user_session)
 
     Ehr::Settings.ensure_hl7_values!
 
@@ -15,6 +15,10 @@ class Hfhs::SendAnswersJob < ApplicationJob
   end
 
   private
+
+  def nothing_to_send?(user_session)
+    user_session.answers.ehr.none? && user_session.generated_reports.where(report_for: 'henry_ford_health').none?
+  end
 
   def test_run?(user_session)
     return false unless user_session.user&.test_run?

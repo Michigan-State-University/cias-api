@@ -15,7 +15,12 @@ RSpec.describe Hfhs::SendAnswersJob, type: :job do
   end
 
   let(:api) { instance_double(Api::Hl7Receiver, send_answers: true, send_reports: true) }
-  let(:user_session) { create(:user_session, user: user, session: session) }
+  let(:with_ehr_answer) { true }
+  let(:user_session) do
+    create(:user_session, user: user, session: session).tap do |created|
+      create(:answer_henry_ford, user_session: created) if with_ehr_answer
+    end
+  end
 
   before { allow(Api::Hl7Receiver).to receive(:new).and_return(api) }
 
@@ -144,6 +149,35 @@ RSpec.describe Hfhs::SendAnswersJob, type: :job do
 
       expect(Sentry).not_to have_received(:capture_message)
       expect(Api::Hl7Receiver).not_to have_received(:new)
+    end
+  end
+
+  context 'when an HL7 setting is blank but the verified patient has nothing to send' do
+    include_context 'with environment variables', { 'HL7_DOCUMENT_TYPE' => '' }
+
+    let(:user) { create(:user, :confirmed, :participant, :with_hfhs_patient_detail) }
+    let(:with_ehr_answer) { false }
+
+    before { allow(Sentry).to receive(:capture_message) }
+
+    it 'skips before the settings check: no error, no Sentry report, nothing sent' do
+      expect { described_class.new.perform(user_session.id) }.not_to raise_error
+
+      expect(Sentry).not_to have_received(:capture_message)
+      expect(Api::Hl7Receiver).not_to have_received(:new)
+    end
+  end
+
+  context 'when the only thing to send is the EHR report' do
+    let(:user) { create(:user, :confirmed, :participant, :with_hfhs_patient_detail) }
+    let(:with_ehr_answer) { false }
+
+    before { create(:generated_report, report_for: 'henry_ford_health', user_session: user_session) }
+
+    it 'still sends' do
+      perform_job
+
+      expect(api).to have_received(:send_reports).with(user_session.id)
     end
   end
 

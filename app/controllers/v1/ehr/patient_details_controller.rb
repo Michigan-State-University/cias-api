@@ -32,9 +32,9 @@ class V1::Ehr::PatientDetailsController < V1Controller
     params.expect(patient_data_key => %i[barcode])
   end
 
-  # hfhs_patient_data is the old name, accepted for one release.
+  # hfhs_patient_data is the old name, accepted for one release; the new key wins when both are sent.
   def patient_data_key
-    params.key?(:hfhs_patient_data) ? :hfhs_patient_data : :ehr_patient_data
+    params.key?(:ehr_patient_data) ? :ehr_patient_data : :hfhs_patient_data
   end
 
   def session_id
