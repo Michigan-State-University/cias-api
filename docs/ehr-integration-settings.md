@@ -78,6 +78,7 @@ Participants can scan the code printed on the site's patient labels instead of t
 | `EHR_BARCODE_SCAN_FEATURE_ENABLED` | `1` (surrounding spaces ignored) turns scanning on. Anything else, blank included, leaves it off. |
 | `EHR_BARCODE_PATIENT_ID_PATTERN` | Where the patient ID sits in the scanned text and what it may contain: a regular expression with a named group `patient_id`. Required when scanning is on. |
 | `EPIC_ON_FHIR_BARCODE_IDENTIFIER_SYSTEM` | FHIR identifier system (OID) of that patient ID. Required when scanning is on. |
+| `EPIC_ON_FHIR_SYSTEM_IDENTIFIER` | Type label (`identifier.type.text`, exact) of the patient identifier CIAS keeps and sends in HL7, e.g. `EPI`. Used by every verification; required when scanning is on. |
 
 With scanning on, a blank required setting refuses every scan. It is logged on every scan and reported
 to Sentry once, when the app starts.

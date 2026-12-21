@@ -3,8 +3,6 @@
 class V1::Ehr::VerifyService
   include V1::Ehr::EpicPatientResourceExtractor
 
-  SYSTEM_IDENTIFIER = ENV.fetch('EPIC_ON_FHIR_SYSTEM_IDENTIFIER')
-
   def self.call(user, patient_params, session_id)
     new(user, patient_params, session_id).call
   end
@@ -56,8 +54,9 @@ class V1::Ehr::VerifyService
   end
 
   def system_identifier_details
+    identifier_type = Ehr::Settings.patient_identifier_type
     @system_identifier_details ||= patient.dig(:entry, 0, :resource, :identifier)
-                                          .find { |system_identifier| system_identifier.dig(:type, :text) == SYSTEM_IDENTIFIER }
+                                          .find { |system_identifier| system_identifier.dig(:type, :text) == identifier_type }
   end
 
   def ehr_visit_id

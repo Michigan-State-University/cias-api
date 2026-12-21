@@ -300,6 +300,25 @@ RSpec.describe Ehr::Settings do
     end
   end
 
+  describe '.patient_identifier_type' do
+    context 'when EPIC_ON_FHIR_SYSTEM_IDENTIFIER is set' do
+      include_context 'with environment variables', { 'EPIC_ON_FHIR_SYSTEM_IDENTIFIER' => 'EPI' }
+
+      it { expect(described_class.patient_identifier_type).to eq('EPI') }
+    end
+
+    [nil, '', ' '].each do |blank|
+      context "when EPIC_ON_FHIR_SYSTEM_IDENTIFIER is #{blank.inspect}" do
+        include_context 'with environment variables', { 'EPIC_ON_FHIR_SYSTEM_IDENTIFIER' => blank }
+
+        it 'raises an error naming the setting' do
+          expect { described_class.patient_identifier_type }
+            .to raise_error(Ehr::Settings::MissingSettingError, 'EPIC_ON_FHIR_SYSTEM_IDENTIFIER is not set')
+        end
+      end
+    end
+  end
+
   describe '.missing_barcode_scan_settings' do
     include_context 'with barcode settings configured'
 
@@ -350,7 +369,8 @@ RSpec.describe Ehr::Settings do
       'EPIC_ON_FHIR_BARCODE_IDENTIFIER_SYSTEM' => { 'EPIC_ON_FHIR_BARCODE_IDENTIFIER_SYSTEM' => nil },
       'EHR_BARCODE_PATIENT_ID_PATTERN, EPIC_ON_FHIR_BARCODE_IDENTIFIER_SYSTEM' => {
         'EHR_BARCODE_PATIENT_ID_PATTERN' => ' ', 'EPIC_ON_FHIR_BARCODE_IDENTIFIER_SYSTEM' => ''
-      }
+      },
+      'EPIC_ON_FHIR_SYSTEM_IDENTIFIER' => { 'EPIC_ON_FHIR_SYSTEM_IDENTIFIER' => '' }
     }.each do |names, blanks|
       context "when the flag is on and #{names} is blank" do
         include_context 'with environment variables', blanks.merge('EHR_BARCODE_SCAN_FEATURE_ENABLED' => ' 1 ')

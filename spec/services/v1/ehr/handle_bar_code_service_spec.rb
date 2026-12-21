@@ -93,6 +93,14 @@ RSpec.describe V1::Ehr::HandleBarCodeService do
           at(a_value_within(1.minute).of(Ehr::ClearAbandonedPatientDetailsJob::RETENTION_PERIOD.from_now + 1.hour))
       end
 
+      context 'when the identifier type is set after the app booted' do
+        include_context 'with environment variables', { 'EPIC_ON_FHIR_SYSTEM_IDENTIFIER' => 'OTHER_SYSTEM' }
+
+        it 'keeps the identifier of the type configured when the scan runs' do
+          expect(subject.patient_id).to eq('other-value')
+        end
+      end
+
       it 'extracts and stores patient data correctly' do
         result = subject
         expect(result.patient_id).to eq('89010892')

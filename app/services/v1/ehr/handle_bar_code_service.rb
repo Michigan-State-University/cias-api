@@ -3,8 +3,6 @@
 class V1::Ehr::HandleBarCodeService
   include V1::Ehr::EpicPatientResourceExtractor
 
-  SYSTEM_IDENTIFIER = ENV.fetch('EPIC_ON_FHIR_SYSTEM_IDENTIFIER')
-
   def self.call(user, params)
     new(user, params).call
   end
@@ -52,8 +50,9 @@ class V1::Ehr::HandleBarCodeService
   end
 
   def ehr_patient_id(epic_response)
+    identifier_type = Ehr::Settings.patient_identifier_type
     identifier = epic_response.dig(:entry, 0, :resource, :identifier).to_a.
-                 find { |system_identifier| system_identifier.dig(:type, :text) == SYSTEM_IDENTIFIER }&.
+                 find { |system_identifier| system_identifier.dig(:type, :text) == identifier_type }&.
                  dig(:value)
 
     raise Ehr::PatientIdentifierMissingError if identifier.blank?
