@@ -32,6 +32,14 @@ RSpec.describe V1::Ehr::ProcessBarcodeService do
       end
     end
 
+    context 'when the label pads the ID with tabs' do
+      let(:barcode) { "<PtID>\tZ394\t</PtID><PtDAT>54348</PtDAT><UID> " }
+
+      it 'strips the padding' do
+        expect(subject).to eq('Z394')
+      end
+    end
+
     context 'when barcode contains numeric patient ID' do
       let(:barcode) { '<PtID>123456</PtID><PtDAT>54348</PtDAT><UID> ' }
 
