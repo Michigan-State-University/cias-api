@@ -751,7 +751,9 @@ RSpec.describe 'GET /v1/user_session/:user_session_id/question', type: :request 
     context 'when Question::ExternalLink has interpolate_variables enabled' do
       let!(:ra_session) { create(:ra_session, intervention: intervention, variable: 'ra') }
       let!(:ra_group) { create(:question_group, session: ra_session) }
-      let!(:ra_question) { create(:question_number, question_group: ra_group) }
+      let!(:ra_question) do
+        create(:question_number, question_group: ra_group, body: { data: [{ payload: '' }], variable: { name: 'code' } })
+      end
       let!(:ra_user_session) do
         create(:ra_user_session, session: ra_session, user: participant, fulfilled_by: researcher, user_intervention: user_int)
       end
@@ -765,15 +767,7 @@ RSpec.describe 'GET /v1/user_session/:user_session_id/question', type: :request 
           :question_external_link,
           question_group: question_group,
           position: question.position + 1,
-          settings: {
-            image: false,
-            video: false,
-            title: true,
-            subtitle: true,
-            narrator_skippable: false,
-            start_autofinish_timer: false,
-            interpolate_variables: true
-          },
+          settings: Question::ExternalLink.assign_default_values('settings').merge('interpolate_variables' => true),
           body: {
             data: [{ payload: 'https://example.com/m/3?t=.:ra.code:.' }],
             variable: { name: 'ext_link' }

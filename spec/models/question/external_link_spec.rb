@@ -110,6 +110,12 @@ RSpec.describe Question::ExternalLink, type: :model do
             expect(question_external_link.reload.body.dig('data', 0, 'payload')).to eq(template_url)
           end
 
+          it 'accepts a value at the 64 character limit' do
+            question_external_link.prepare_to_display('ra.code' => 'a' * 64, 'arm' => 'b')
+
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq("https://example.com/m/3?t=#{'a' * 64}&arm=b")
+          end
+
           it 'replaces missing variables with empty string even when var hash is empty' do
             question_external_link.prepare_to_display({})
 
@@ -142,18 +148,32 @@ RSpec.describe Question::ExternalLink, type: :model do
             expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://example.com/.:path:.?flag&note=hello%20world&.:key:.=482917')
           end
 
-          it 'ignores non-HTTP schemes, host placeholders, and malformed URLs without raising' do
+          it 'ignores non-HTTP schemes' do
             question_external_link.body['data'][0]['payload'] = 'javascript:alert(1)?t=.:ra.code:.'
             question_external_link.prepare_to_display('ra.code' => '482917')
-            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('javascript:alert(1)?t=.:ra.code:.')
 
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('javascript:alert(1)?t=.:ra.code:.')
+          end
+
+          it 'ignores placeholders in the host' do
             question_external_link.body['data'][0]['payload'] = 'https://.:host:..example.com/m/3?t=.:ra.code:.'
             question_external_link.prepare_to_display('host' => 'evil', 'ra.code' => '482917')
-            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://.:host:..example.com/m/3?t=.:ra.code:.')
 
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://.:host:..example.com/m/3?t=.:ra.code:.')
+          end
+
+          it 'ignores malformed URLs without raising' do
             question_external_link.body['data'][0]['payload'] = 'https://example.com/bad url?t=.:ra.code:.'
             question_external_link.prepare_to_display('ra.code' => '482917')
+
             expect(question_external_link.body.dig('data', 0, 'payload')).to eq('https://example.com/bad url?t=.:ra.code:.')
+          end
+
+          it 'ignores a non-string payload without raising' do
+            question_external_link.body['data'][0]['payload'] = 42
+
+            expect { question_external_link.prepare_to_display('ra.code' => '482917') }.not_to raise_error
+            expect(question_external_link.body.dig('data', 0, 'payload')).to eq(42)
           end
         end
       end

@@ -9,9 +9,9 @@ class Question::ExternalLink < Question
   attribute :settings, :json, default: -> { assign_default_values('settings') }
 
   def self.assign_default_values(attr)
-    return super unless attr.to_s == 'settings'
-
-    super.merge('interpolate_variables' => false)
+    super.merge(
+      { 'interpolate_variables' => false }
+    )
   end
 
   def question_variables
@@ -22,7 +22,7 @@ class Question::ExternalLink < Question
     return self unless interpolate_variables? && answers_var_values.is_a?(Hash)
 
     payload = body&.dig('data', 0, 'payload')
-    return self if payload.blank? || !PLACEHOLDER_PATTERN.match?(payload)
+    return self unless payload.is_a?(String) && PLACEHOLDER_PATTERN.match?(payload)
 
     interpolated_url = interpolate_query_values(payload, answers_var_values)
     return self if interpolated_url.nil?
