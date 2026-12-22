@@ -25,4 +25,40 @@ RSpec.describe Intervention::Csv do
       expect(sms_link_query_count(5)).to eq(sms_link_query_count(1))
     end
   end
+
+  describe 'health clinic columns' do
+    subject { described_class.call(intervention, nil) }
+
+    let(:organization) { create(:organization) }
+    let(:health_system) { create(:health_system, organization: organization) }
+    let(:health_clinic) { create(:health_clinic, name: 'Clinic A', health_system: health_system) }
+    let(:participant) { create(:user, :confirmed, :participant) }
+    let!(:intervention) { create(:intervention, organization: organization) }
+    let!(:session) { create(:session, intervention: intervention, variable: 'sess1') }
+    let!(:question_group) { create(:question_group, session: session) }
+    let!(:question) { create(:question_single, question_group: question_group) }
+    let!(:user_intervention) do
+      create(:user_intervention, user: participant, intervention: intervention, health_clinic_id: health_clinic.id)
+    end
+    let!(:user_session) do
+      create(:user_session, user: participant, session: session, user_intervention: user_intervention, health_clinic: health_clinic)
+    end
+
+    let(:parsed) { CSV.parse(subject, headers: true) }
+
+    it 'writes the health clinic columns into the generated file' do
+      expect(parsed.headers).to include('sess1.metadata.health_clinic_id', 'sess1.metadata.health_clinic_name')
+    end
+
+    it 'writes the clinic of the user session into the row' do
+      row = parsed.find { |csv_row| csv_row['user_id'] == participant.id }
+
+      expect(row['sess1.metadata.health_clinic_id']).to eq(health_clinic.id)
+      expect(row['sess1.metadata.health_clinic_name']).to eq('Clinic A')
+    end
+
+    it 'writes one row per participant' do
+      expect(parsed.size).to eq(1)
+    end
+  end
 end
