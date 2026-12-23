@@ -63,9 +63,6 @@ gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}/zip" \
 unzip -oq /tmp/coverage-report.zip -d coverage
 rm -f /tmp/coverage-report.zip
 
-# Paths are already repo-relative: SonarJSONFormatter strips the SimpleCov root
-# during collation. Verified here because an absolute path imports as 0% with
-# only a WARN, which is easy to miss.
 if [ ! -s coverage/coverage.json ]; then
   echo "::warning::coverage-report artifact contained no coverage.json; scanning without coverage."
   rm -rf coverage

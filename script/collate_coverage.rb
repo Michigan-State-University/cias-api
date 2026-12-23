@@ -18,7 +18,6 @@
 require 'fileutils'
 require 'json'
 require 'simplecov'
-require_relative '../spec/sonar_json_formatter'
 
 SHARD_DIR = 'coverage-shards'
 
@@ -33,10 +32,11 @@ warn "Collating #{resultsets.size} shard resultset(s):"
 resultsets.each { |path| warn "  #{path}" }
 
 # SimpleCov.root defaults to Dir.pwd. The shards recorded absolute paths from
-# their own runners, which share this workspace path, so SonarJSONFormatter
-# strips the same prefix here that it would have stripped in the spec run.
+# their own runners, which share this workspace path, so the report comes out
+# keyed by the same repo-relative paths the spec run would have produced.
 SimpleCov.collate(resultsets) do
-  formatter SonarJSONFormatter
+  formatter SimpleCov::Formatter::JSONFormatter
+  source_in_json false
 end
 
 report = File.join(SimpleCov.coverage_path, 'coverage.json')
