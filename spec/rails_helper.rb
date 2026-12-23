@@ -3,9 +3,11 @@
 # This file is copied to spec/ when you run 'rails generate rspec:install'
 require 'spec_helper'
 require 'simplecov'
-require_relative 'sonar_json_formatter'
 
-SimpleCov.formatters = [SimpleCov::Formatter::HTMLFormatter, SonarJSONFormatter]
+SimpleCov.formatters = [SimpleCov::Formatter::HTMLFormatter, SimpleCov::Formatter::JSONFormatter]
+# The embedded source would only inflate the CI artifact: SonarQube reads it
+# from the repository.
+SimpleCov.source_in_json false
 SimpleCov.start
 
 # Required after SimpleCov.start so this file appears in the report.
