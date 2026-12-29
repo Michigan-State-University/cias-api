@@ -4,9 +4,9 @@
 require 'spec_helper'
 require 'simplecov'
 
-SimpleCov.formatters = [SimpleCov::Formatter::HTMLFormatter, SimpleCov::Formatter::JSONFormatter]
-# The embedded source would only inflate the CI artifact: SonarQube reads it
-# from the repository.
+# The default HTMLFormatter writes coverage.json alongside index.html, so no
+# JSON formatter is added here. The embedded source would only inflate that
+# file: SonarQube reads the source from the repository.
 SimpleCov.source_in_json false
 SimpleCov.start
 

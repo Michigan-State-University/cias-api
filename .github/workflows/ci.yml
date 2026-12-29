@@ -301,11 +301,8 @@ jobs:
       # only, and installing 260 gems to merge some JSON would cost more than
       # the job itself.
       #
-      # The version is read from Gemfile.lock, not pinned here. SimpleCov's
-      # resultset format is version-sensitive, so a bump that left this behind
-      # would have the shards written by one version and merged by another.
-      # SimpleCov.collate would drop everything and the scan would silently lose
-      # coverage with nothing going red.
+      # The version is read from Gemfile.lock, not pinned here, so the shards are
+      # written and merged by the same SimpleCov.
       - name: Collate shard coverage
         run: |
           lockver() { grep -m1 -E "^    $1 \(" Gemfile.lock | sed -E 's/.*\(([^)]+)\).*/\1/'; }
