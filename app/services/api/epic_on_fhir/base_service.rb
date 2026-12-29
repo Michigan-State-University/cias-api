@@ -41,7 +41,7 @@ class Api::EpicOnFhir::BaseService
       scope.set_context(
         'epic_on_fhir_request',
         {
-          endpoint: self.class::ENDPOINT
+          endpoint: endpoint
         }
       )
       scope.set_context(

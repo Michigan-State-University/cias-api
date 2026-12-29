@@ -48,6 +48,10 @@ class Ehr::Settings
       ENV.fetch(name, nil).presence
     end
 
+    def fetch_required(name)
+      fetch(name) || raise(MissingSettingError, "#{name} is not set")
+    end
+
     # Reported explicitly: the sending job retries, and sentry-rails skips retried job errors.
     def fetch!(name)
       value = fetch(name)
@@ -73,7 +77,7 @@ class Ehr::Settings
     end
 
     def hl7_report_timezone
-      zone = present!('HL7_REPORT_TIMEZONE')
+      zone = fetch_required('HL7_REPORT_TIMEZONE')
       raise InvalidSettingError, UNKNOWN_REPORT_TIMEZONE if Time.find_zone(zone).nil?
 
       zone
@@ -96,7 +100,7 @@ class Ehr::Settings
     end
 
     def patient_identifier_type
-      present!(PATIENT_IDENTIFIER_TYPE)
+      fetch_required(PATIENT_IDENTIFIER_TYPE)
     end
 
     def barcode_scan_enabled?
@@ -171,12 +175,8 @@ class Ehr::Settings
       zone.present? && Time.find_zone(zone).nil?
     end
 
-    def present!(name)
-      fetch(name) || raise(MissingSettingError, "#{name} is not set")
-    end
-
     def required(name)
-      value = present!(name)
+      value = fetch_required(name)
       raise InvalidSettingError, "#{name} contains HL7 delimiters, quotes or surrounding whitespace" if value.match?(UNSAFE_HL7_VALUE)
 
       value

@@ -1,9 +1,9 @@
 # EHR integration settings
 
 Environment variables for a site with an EHR integration: patient verification over Epic on FHIR,
-results sent as HL7 to the site's receiving system, and code scanning. The settings below are read when
-used, never at boot, so a site without an EHR integration boots with them blank. Several other
-`EPIC_ON_FHIR_*` names in `.env.template` are read at boot, so every site must define those, even blank.
+results sent as HL7 to the site's receiving system, and code scanning. The settings below, and the
+`EPIC_ON_FHIR_*` names in `.env.template`, are read when used, never at boot, so a site without an EHR
+integration boots with them blank.
 The code is in `app/services/ehr/settings.rb` and `app/services/api/hl7_receiver/`.
 
 The web build has its own copies of `EHR_SITE_NAME` and `EHR_BARCODE_SCAN_FEATURE_ENABLED`, plus

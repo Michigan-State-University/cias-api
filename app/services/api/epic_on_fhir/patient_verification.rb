@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
 class Api::EpicOnFhir::PatientVerification < Api::EpicOnFhir::BaseService
-  ENDPOINT = "#{ENV.fetch('EPIC_ON_FHIR_PATIENT_ENDPOINT')}$match".freeze
-  SYSTEM_ID = ENV.fetch('EPIC_ON_FHIR_SYSTEM')
-
   def self.call(first_name, last_name, birth_date, phone_number, phone_type, postal_code, mrn = nil)
     new(first_name, last_name, birth_date, phone_number, phone_type, postal_code, mrn).call
   end
@@ -24,7 +21,7 @@ class Api::EpicOnFhir::PatientVerification < Api::EpicOnFhir::BaseService
   private
 
   def request
-    connection = Faraday.new ENDPOINT, ssl: Api::EpicOnFhir::SslOptions.call
+    connection = Faraday.new endpoint, ssl: Api::EpicOnFhir::SslOptions.call
 
     connection.post do |request|
       request.headers['Authorization'] = "#{authentication[:token_type]} #{authentication[:access_token]}"
@@ -74,7 +71,7 @@ class Api::EpicOnFhir::PatientVerification < Api::EpicOnFhir::BaseService
       parameters[:parameter][0][:resource][:identifier] = [
         {
           use: 'usual',
-          system: SYSTEM_ID,
+          system: Ehr::Settings.fetch_required('EPIC_ON_FHIR_SYSTEM'),
           value: mrn
         }
       ]
@@ -85,5 +82,9 @@ class Api::EpicOnFhir::PatientVerification < Api::EpicOnFhir::BaseService
 
   def not_found_condition?(response)
     response[:total] != 1
+  end
+
+  def endpoint
+    "#{Ehr::Settings.fetch_required('EPIC_ON_FHIR_PATIENT_ENDPOINT')}$match"
   end
 end

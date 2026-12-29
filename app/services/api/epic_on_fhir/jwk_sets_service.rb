@@ -6,7 +6,7 @@ class Api::EpicOnFhir::JwkSetsService
   end
 
   def call
-    key = OpenSSL::PKey::RSA.new ENV.fetch('EPIC_ON_FHIR_PRIVATE_KEY'), ENV.fetch('EPIC_ON_FHIR_PUBLIC_KEY')
+    key = OpenSSL::PKey::RSA.new Ehr::Settings.fetch_required('EPIC_ON_FHIR_PRIVATE_KEY'), Ehr::Settings.fetch('EPIC_ON_FHIR_PUBLIC_KEY')
     jwk = JWT::JWK.new(key, optional_parameters)
     JWT::JWK::Set.new(jwk).export
   end
@@ -14,6 +14,6 @@ class Api::EpicOnFhir::JwkSetsService
   private
 
   def optional_parameters
-    { alg: ENV.fetch('EPIC_ON_FHIR_AUTHENTICATION_ALGORITHM'), kid: ENV.fetch('EPIC_ON_FHIR_KID') }
+    { alg: Ehr::Settings.fetch_required('EPIC_ON_FHIR_AUTHENTICATION_ALGORITHM'), kid: Ehr::Settings.fetch_required('EPIC_ON_FHIR_KID') }
   end
 end
