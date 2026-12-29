@@ -110,6 +110,46 @@ RSpec.describe V1::Ehr::VerifyService do
     end
   end
 
+  describe 'matching the appointment to a study clinic' do
+    before do
+      allow_any_instance_of(Date).to receive(:future?).and_return(true)
+      allow_any_instance_of(Api::EpicOnFhir::PatientVerification).to receive(:call).and_return(patient_resource)
+      allow_any_instance_of(Api::EpicOnFhir::Appointments).to receive(:call).and_return(appointments)
+    end
+
+    let(:appointments) { appointments_resource }
+
+    context 'when the clinic name contains a backslash' do
+      let!(:location) do
+        create(:intervention_location, intervention: intervention,
+                                       clinic_location: create(:clinic_location, name: 'brukowa', department: 'HTD',
+                                                                                 external_id: 'externalID', external_name: 'brukowa \\ north'))
+      end
+      let(:appointments) do
+        JSON.parse(File.read('spec/fixtures/integrations/epic_on_fhir/appointments.json')
+                     .gsub('"HTD brukowa"') { '"HTD brukowa \\\\ north"' }).deep_symbolize_keys
+      end
+
+      it 'matches the clinic by its exact name' do
+        subject
+        expect(user.hfhs_patient_detail.visit_id).to eql('_externalID_10022118420')
+      end
+    end
+
+    context 'when the appointment passed the clinic check but no study clinic matches it' do
+      let(:appointments) do
+        JSON.parse(File.read('spec/fixtures/integrations/epic_on_fhir/appointments.json')
+                     .gsub('"HTD brukowa"') { '"Elsewhere Clinic"' }).deep_symbolize_keys
+      end
+
+      before { allow_any_instance_of(described_class).to receive(:available_location?).and_return(true) }
+
+      it 'ends as no qualifying appointment, not as a crash' do
+        expect { subject }.to raise_error(EpicOnFhir::NotFound, I18n.t('epic_on_fhir.error.appointments.not_found'))
+      end
+    end
+  end
+
   context 'when the manual appointment lookup fails' do
     before do
       allow_any_instance_of(Api::EpicOnFhir::PatientVerification).to receive(:call).and_return(patient_resource)

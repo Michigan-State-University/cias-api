@@ -74,6 +74,10 @@ class V1::Ehr::VerifyService
 
     location, location_auxiliary_id = verify_by_identifier(appointment)
     location ||= verify_by_name(appointment, location_auxiliary_id)
+    if location.nil?
+      log_failure('no study clinic for the appointment')
+      raise EpicOnFhir::NotFound, I18n.t('epic_on_fhir.error.appointments.not_found')
+    end
 
     location_id = location.external_id
 
@@ -87,9 +91,8 @@ class V1::Ehr::VerifyService
                          &.dig(:actor, :display)
                          &.downcase.to_s
 
-    location = available_locations
-                 .where("regexp_replace(LOWER(CONCAT(department, ' ', external_name)), '^\s*', '') LIKE ?", appointment_name)
-                 .first
+    location = available_locations.detect { |candidate| location_name(candidate) == appointment_name }
+    return if location.nil?
 
     appointment_location_id = location.epic_identifier
     location.update!(auxiliary_epic_identifier: location_identifer)
@@ -182,7 +185,11 @@ class V1::Ehr::VerifyService
   end
 
   def intervention_locations
-    @intervention_locations ||= available_locations.map { |location| "#{location.department} #{location.external_name}".downcase.lstrip }
+    @intervention_locations ||= available_locations.map { |location| location_name(location) }
+  end
+
+  def location_name(location)
+    "#{location.department} #{location.external_name}".downcase.lstrip
   end
 
   def intervention_locations_identifiers
