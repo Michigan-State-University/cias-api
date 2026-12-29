@@ -344,4 +344,15 @@ RSpec.describe Clone::Intervention, type: :model do
       expect(orphan.sessions.count).to be_positive
     end
   end
+
+  describe 'EHR access' do
+    before { intervention.update!(hfhs_access: true) }
+
+    it 'is switched off on the copy and stays on for the source' do
+      copy = intervention.clone
+
+      expect(copy.reload.hfhs_access).to be(false)
+      expect(intervention.reload.hfhs_access).to be(true)
+    end
+  end
 end
