@@ -140,7 +140,7 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
   end
 
   describe 'throttle' do
-    let(:throttle) { Rack::Attack.throttles.fetch('ehr/verify_by_code/ip') }
+    let(:throttle) { Rack::Attack.throttles.fetch('ehr/verify/ip') }
 
     def discriminator(path, method: 'POST')
       throttle.block.call(Rack::Attack::Request.new(Rack::MockRequest.env_for(path, method: method, 'REMOTE_ADDR' => '1.2.3.4')))
@@ -148,12 +148,15 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
 
     # Rails' implicit `(.:format)` accepts any segment without a `/`, so every suffix
     # the router sends to the action has to be counted, not only `\w+` ones.
-    %w[/v1/ehr/verify_by_code /v1/henry_ford/verify_by_code].each do |base|
-      it "covers #{base} with every format suffix the router accepts" do
-        ['', '.json', '.xml', '.j-s', '.%7E', '.a+b'].each do |suffix|
-          path = "#{base}#{suffix}"
-          expect(Rails.application.routes.recognize_path(path, method: :post)).to include(action: 'verify_by_code')
-          expect(discriminator(path)).to eq('1.2.3.4'), "#{path} reaches the action but is not counted"
+    { 'verify_by_code' => %w[/v1/ehr/verify_by_code /v1/henry_ford/verify_by_code],
+      'verify' => %w[/v1/ehr/verify /v1/henry_ford/verify] }.each do |action, bases|
+      bases.each do |base|
+        it "covers #{base} with every format suffix the router accepts" do
+          ['', '.json', '.xml', '.j-s', '.%7E', '.a+b'].each do |suffix|
+            path = "#{base}#{suffix}"
+            expect(Rails.application.routes.recognize_path(path, method: :post)).to include(action: action)
+            expect(discriminator(path)).to eq('1.2.3.4'), "#{path} reaches the action but is not counted"
+          end
         end
       end
     end
@@ -172,8 +175,9 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
 
     it 'leaves other paths and verbs alone' do
       %w[/v1/ehr /v1/henry_ford].each do |base|
-        expect(discriminator("#{base}/verify")).to be_nil
+        expect(discriminator("#{base}/verify_other")).to be_nil
         expect(discriminator("#{base}/verify_by_code_other")).to be_nil
+        expect(discriminator("#{base}/verify", method: 'GET')).to be_nil
         expect(discriminator("#{base}/verify_by_code", method: 'GET')).to be_nil
       end
     end
@@ -198,7 +202,7 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
 
     it 'counts the authenticated account, whatever IP, credential form or path it uses' do
       paths = [v1_ehr_verify_by_code_path, v1_henry_ford_verify_by_code_path]
-      statuses = Array.new(5) { |i| scan_status(scanner.create_new_auth_token, ip: "198.51.100.#{i + 1}", path: paths[i % 2]) }
+      statuses = Array.new(10) { |i| scan_status(scanner.create_new_auth_token, ip: "198.51.100.#{i + 1}", path: paths[i % 2]) }
       bearer_only = scanner.create_new_auth_token.select { |key, _| key.casecmp?('authorization') }
 
       expect(statuses).to all(eq(200))
@@ -206,9 +210,25 @@ RSpec.describe 'Aztec code scan and confirm', type: :request do
     end
 
     it 'does not charge unauthenticated requests to the account whose uid they carry' do
-      expect(Array.new(5) { scan_status({ 'Uid' => scanner.uid }, ip: '203.0.113.1') }).to all(eq(401))
+      expect(Array.new(10) { scan_status({ 'Uid' => scanner.uid }, ip: '203.0.113.1') }).to all(eq(401))
 
       expect(scan_status(scanner.create_new_auth_token, ip: '198.51.100.1')).to eq(200)
+    end
+
+    it 'shares one budget of 10 between scans and manual verification' do
+      statuses = Array.new(5) { |i| scan_status(scanner.create_new_auth_token, ip: "198.51.100.#{i + 1}") }
+      statuses += Array.new(5) do |i|
+        post [v1_ehr_verify_path, v1_henry_ford_verify_path][i % 2],
+             params: { ehr_patient_data: { id: SecureRandom.uuid }, session_id: session.id },
+             headers: scanner.create_new_auth_token, env: { 'REMOTE_ADDR' => "198.51.100.#{i + 10}" }
+        response.status
+      end
+
+      expect(statuses).not_to include(429)
+      post v1_ehr_verify_path, params: { ehr_patient_data: { id: SecureRandom.uuid }, session_id: session.id },
+                               headers: scanner.create_new_auth_token
+      expect(response).to have_http_status(:too_many_requests)
+      expect(scan_status(scanner.create_new_auth_token, ip: '198.51.100.20')).to eq(429)
     end
   end
 end

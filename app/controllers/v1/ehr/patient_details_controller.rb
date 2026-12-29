@@ -2,8 +2,8 @@
 
 class V1::Ehr::PatientDetailsController < V1Controller
   # `with:` keeps a plain 429; the Rails 8.1 default raises TooManyRequests.
-  rate_limit to: 5, within: 10.minutes, by: -> { current_v1_user.id },
-             with: -> { head :too_many_requests }, only: :verify_by_code
+  rate_limit to: 10, within: 10.minutes, by: -> { current_v1_user.id },
+             with: -> { head :too_many_requests }, only: %i[verify verify_by_code]
 
   def verify
     authorize! :read, UserSession
