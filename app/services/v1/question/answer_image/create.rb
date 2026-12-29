@@ -14,6 +14,8 @@ class V1::Question::AnswerImage::Create
   end
 
   def call
+    reject_published_intervention!
+
     raise ArgumentError, 'Wrong answer_id' if answer_index.blank?
     raise ActiveRecord::RecordNotSaved if answer_has_attached_image?
 

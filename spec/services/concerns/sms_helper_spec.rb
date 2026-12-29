@@ -120,6 +120,69 @@ RSpec.describe SmsHelper do
         end
       end
 
+      context 'when the preferred time question is switched off' do
+        let!(:default_time_range) { create(:time_range, from: 12, to: 17, default: true, label: :afternoon) }
+        let(:question_phone) { create(:question_phone) }
+        let!(:phone_answer) do
+          create(:answer_phone, user_session: user_session, question: question_phone,
+                                body: {
+                                  'data' => [
+                                    {
+                                      'var' => 'phone',
+                                      'value' => {
+                                        'iso' => 'US',
+                                        'number' => '202-555-0173',
+                                        'prefix' => '+1',
+                                        'confirmed' => true,
+                                        'time_ranges' => [{ 'from' => '20', 'to' => '22' }]
+                                      }
+                                    }
+                                  ]
+                                })
+        end
+
+        before { question_phone.update!(settings: question_phone.settings.merge('preferred_time' => false)) }
+
+        it 'ignores the stored time ranges and uses the default range' do
+          result = helper.random_time(sms_plan)
+
+          total_minutes = (result[:hour] * 60) + result[:min]
+          expect(total_minutes).to be >= (12 * 60)
+          expect(total_minutes).to be < (17 * 60)
+        end
+      end
+
+      context 'when the question settings have no preferred_time key' do
+        let(:question_phone) { create(:question_phone) }
+        let!(:phone_answer) do
+          create(:answer_phone, user_session: user_session, question: question_phone,
+                                body: {
+                                  'data' => [
+                                    {
+                                      'var' => 'phone',
+                                      'value' => {
+                                        'iso' => 'US',
+                                        'number' => '202-555-0173',
+                                        'prefix' => '+1',
+                                        'confirmed' => true,
+                                        'time_ranges' => [{ 'from' => '20', 'to' => '22' }]
+                                      }
+                                    }
+                                  ]
+                                })
+        end
+
+        before { question_phone.update_column(:settings, { 'required' => true }) }
+
+        it 'treats a missing key as switched on' do
+          result = helper.random_time(sms_plan)
+
+          total_minutes = (result[:hour] * 60) + result[:min]
+          expect(total_minutes).to be >= (20 * 60)
+          expect(total_minutes).to be < (22 * 60)
+        end
+      end
+
       context 'when user has multiple time ranges' do
         let!(:phone_answer) do
           create(:answer_phone, user_session: user_session,

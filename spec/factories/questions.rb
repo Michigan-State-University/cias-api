@@ -609,6 +609,29 @@ FactoryBot.define do
     end
   end
 
+  factory :question_file_upload, class: Question::FileUpload do
+    title { 'File Upload' }
+    type { Question::FileUpload }
+    body do
+      {
+        data: [
+          {
+            payload: ''
+          }
+        ],
+        variable: {
+          name: 'file_upload_var'
+        }
+      }
+    end
+    sequence(:position) { |s| s }
+    association :question_group
+
+    trait :body_data_empty do
+      body { { data: [] } }
+    end
+  end
+
   factory :question_external_link, class: Question::ExternalLink do
     title { 'External Link' }
     type { Question::ExternalLink }
@@ -955,6 +978,22 @@ FactoryBot.define do
     body do
       {
         data: []
+      }
+    end
+    sequence(:position) { |s| s }
+    association :question_group
+  end
+
+  factory :question_rank_order, class: Question::RankOrder do
+    title { 'Rank Order' }
+    type { Question::RankOrder }
+    body do
+      {
+        data: [
+          { id: SecureRandom.uuid, payload: 'Sleep', variable: { name: 'rank_sleep' } },
+          { id: SecureRandom.uuid, payload: 'Food', variable: { name: 'rank_food' } },
+          { id: SecureRandom.uuid, payload: 'Exercise', variable: { name: 'rank_exercise' } }
+        ]
       }
     end
     sequence(:position) { |s| s }

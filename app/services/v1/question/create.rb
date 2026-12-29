@@ -35,6 +35,6 @@ class V1::Question::Create
   end
 
   def questions_with_multiple_simple_answer
-    @questions_with_multiple_simple_answer ||= %w[Question::Single Question::Multiple]
+    @questions_with_multiple_simple_answer ||= %w[Question::Single Question::Multiple Question::RankOrder]
   end
 end

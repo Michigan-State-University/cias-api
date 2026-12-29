@@ -13,6 +13,8 @@ class V1::Question::AnswerImage::Destroy
   end
 
   def call
+    reject_published_intervention!
+
     raise ArgumentError, 'Wrong answer_id' if answer_index.blank?
 
     attachment = find_answer_image

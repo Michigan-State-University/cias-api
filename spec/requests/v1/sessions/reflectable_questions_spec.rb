@@ -12,7 +12,8 @@ RSpec.describe 'GET /v1/sessions/:id/reflectable_questions', type: :request do
       create(:question_single, question_group: question_group1),
       create(:question_multiple, question_group: question_group1),
       create(:question_grid, question_group: question_group2),
-      create(:question_feedback, question_group: question_group2)
+      create(:question_feedback, question_group: question_group2),
+      create(:question_rank_order, question_group: question_group2)
     ]
   end
   let(:request) do
@@ -27,11 +28,11 @@ RSpec.describe 'GET /v1/sessions/:id/reflectable_questions', type: :request do
     end
 
     it 'returns correct amount of data' do
-      expect(json_response['data'].size).to eq(3)
+      expect(json_response['data'].size).to eq(4)
     end
 
     it 'result contains expected question' do
-      expect(json_response['data'].pluck('id')).to contain_exactly(questions[0].id, questions[1].id, questions[2].id)
+      expect(json_response['data'].pluck('id')).to contain_exactly(questions[0].id, questions[1].id, questions[2].id, questions[4].id)
     end
 
     it 'return only specific attributes' do

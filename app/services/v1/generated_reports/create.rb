@@ -16,6 +16,8 @@ class V1::GeneratedReports::Create
   end
 
   def call
+    zero_fill_unchecked_options!
+
     variants_to_generate =
       report_template.sections.map do |section|
         evaluate_section(section)
@@ -63,6 +65,18 @@ class V1::GeneratedReports::Create
     nil
   end
 
+  def zero_fill_unchecked_options!
+    return if unchecked_option_zeros.empty?
+
+    dentaku_service.dentaku_calculator.store(**unchecked_option_zeros)
+  end
+
+  def unchecked_option_zeros
+    @unchecked_option_zeros ||=
+      (user_intervention_service.unchecked_option_variables - user_intervention_answer_vars.keys)
+      .index_with { |_variable| 0 }
+  end
+
   def render_pdf_report(variants_to_generate)
     V1::RenderPdfReport.call(
       report_template: report_template,
@@ -105,7 +119,7 @@ class V1::GeneratedReports::Create
   end
 
   def answered_variables
-    @answered_variables ||= user_intervention_answer_vars.compact_blank
+    @answered_variables ||= unchecked_option_zeros.merge(user_intervention_answer_vars.compact_blank)
   end
 
   def intervention_variables
@@ -122,7 +136,7 @@ class V1::GeneratedReports::Create
   end
 
   def user_intervention_answer_vars
-    user_intervention_service.var_values
+    @user_intervention_answer_vars ||= user_intervention_service.var_values
   end
 
   def report_name

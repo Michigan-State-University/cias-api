@@ -47,7 +47,7 @@ class UserSessionJobs::ScheduleDailyMessagesJob < ApplicationJob
 
       positions_to_be_send.each_with_index do |position, index|
         question = question_group.questions.find_by(position: position)
-        time_to_send = calculate_question_sending_time(get_proper_sending_period(@user_session.user_intervention, question_group.sms_schedule),
+        time_to_send = calculate_question_sending_time(get_proper_sending_period(question_group.sms_schedule),
                                                        questions_per_day, index)
         questions_to_be_send_today << { question: question, time_to_send: time_to_send }
       end
@@ -128,26 +128,31 @@ class UserSessionJobs::ScheduleDailyMessagesJob < ApplicationJob
     end
   end
 
-  def get_proper_sending_period(user_intervention, question_group_schedule)
-    if user_intervention.phone_answers.any? && !question_group_schedule['overwrite_user_time_settings']
-      phone_answer = user_intervention.phone_answers.first
-      time_range = phone_answer.migrated_body.dig('data', 0, 'value', 'time_ranges')&.sample
+  def phone_answer
+    return @phone_answer if defined?(@phone_answer)
 
-      if time_range
-        {
-          'time' => {
-            'range' => {
-              'from' => "#{time_range['from']}:00",
-              'to' => "#{time_range['to']}:00"
-            }
-          }
+    @phone_answer = @user_session.user_intervention.phone_answers.includes(:question).first
+  end
+
+  def get_proper_sending_period(question_group_schedule)
+    time_range = participant_time_range unless question_group_schedule['overwrite_user_time_settings']
+    time_range ||= TimeRange.default_range if question_group_schedule['time'].blank?
+    return question_group_schedule unless time_range
+
+    {
+      'time' => {
+        'range' => {
+          'from' => "#{time_range['from']}:00",
+          'to' => "#{time_range['to']}:00"
         }
-      else
-        question_group_schedule
-      end
-    else
-      question_group_schedule
-    end
+      }
+    }
+  end
+
+  def participant_time_range
+    return if phone_answer.blank? || !phone_answer.preferred_time_enabled?
+
+    phone_answer.migrated_body.dig('data', 0, 'value', 'time_ranges')&.sample
   end
 
   def get_positions_to_be_send(question_group, questions_per_day)
