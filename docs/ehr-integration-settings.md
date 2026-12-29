@@ -81,7 +81,7 @@ Participants can scan the code printed on the site's patient labels instead of t
 | `EPIC_ON_FHIR_SYSTEM_IDENTIFIER` | Type label (`identifier.type.text`, exact) of the patient identifier CIAS keeps and sends in HL7, e.g. `EPI`. Used by every verification; required when scanning is on. |
 
 With scanning on, a blank required setting refuses every scan. It is logged on every scan and reported
-to Sentry once, when the app starts.
+to Sentry once per app process (web, worker, release, console or rake task), when it starts.
 
 Put the ID's rules in the group itself. Henry Ford's labels carry `<PtID>Z394</PtID>`, with an ID of up to
 10 letters or digits, padded with spaces or tabs: `<PtID>[[:space:]]*(?<patient_id>[A-Za-z0-9]{1,10})[[:space:]]*</PtID>`. A code the pattern doesn't match is
