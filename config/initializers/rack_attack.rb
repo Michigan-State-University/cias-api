@@ -43,6 +43,7 @@ class Rack::Attack
   # Both actions and both paths share one count, so alternating them doesn't double the budget.
   throttle('ehr/verify/ip', limit: 10, period: 1.minute) do |req|
     # The router drops trailing and repeated slashes and accepts any format suffix (.json, .j-s, .%7E).
+    # normalize_path is a private Rails helper; the throttle specs fail if a Rails upgrade changes it.
     path = ActionDispatch::Journey::Router::Utils.normalize_path(req.path)
     req.ip if req.post? && path.match?(%r{\A/v1/(?:ehr|henry_ford)/verify(?:_by_code)?(?:\.[^/]+)?\z})
   end
