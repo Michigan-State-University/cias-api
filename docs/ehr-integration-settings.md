@@ -96,3 +96,38 @@ Every scan fails, with an error naming the setting (reported to Sentry), when th
 
 In a local `.env`, single-quote a pattern with backslashes (`EHR_BARCODE_PATIENT_ID_PATTERN='\A(?<patient_id>\d+)\z'`).
 dotenv drops backslashes from unquoted and double-quoted values.
+
+## Trying it locally
+
+The seeds create no EHR data. Verification always asks Epic, so to walk through the EHR screen, point the
+`EPIC_ON_FHIR_*` settings at a non-production Epic and use one of its test patients with an upcoming
+appointment. The intervention needs EHR access and a clinic location (add one with
+`rails clinic_locations:add`) whose department and external name match that appointment's location.
+
+To try the HL7 message or the CSV without Epic, create a patient record with made-up values in the console
+and link it to the participant:
+`user.update!(hfhs_patient_detail: HfhsPatientDetail.create!(patient_id: 'TEST1', first_name: 'Test', last_name: 'Patient'))`.
+
+## Upgrading from the Henry Ford names
+
+This release reads only the new names; the old ones are no longer a fallback. On an existing site, set
+every new name before deploying cias-api (cias-api deploys before cias-web).
+
+| Old name or built-in value | New setting | Henry Ford's value |
+|---|---|---|
+| `HFHS_URL`, `HFHS_TOKEN_URL`, `HFHS_USERNAME`, `HFHS_PASSWORD`, `HFHS_CLIENT_ID`, `HFHS_CLIENT_SECRET`, `HFHS_CA_CERT` | `HL7_RECEIVER_*`, same suffix | unchanged |
+| `HFHS_SSL_VERIFY` | `HL7_RECEIVER_SSL_VERIFY` | write out `true` or `false`: blank now verifies |
+| `PROCESSING` | `HL7_PROCESSING_ID` | unchanged |
+| `HFH_REPORT_TIMEZONE` | `HL7_REPORT_TIMEZONE` | unchanged; no longer falls back to the participant's zone |
+| `HFHS_APPOINTMENTS_FROM_PAST` | `EHR_APPOINTMENTS_FROM_PAST` | unchanged |
+| built in: MSH-4 `HFHS` | `HL7_SENDING_FACILITY` | `HFHS` |
+| built in: MSH-6 `HFH` | `HL7_RECEIVING_FACILITY` | `HFH` |
+| built in: TXA-2 `DASST-D` | `HL7_DOCUMENT_TYPE` | `DASST-D` |
+| built in: OBX-5 `EpicWBS^PDF^Base64` | `HL7_OBSERVATION_VALUE_PREFIX` | `EpicWBS^PDF^Base64` |
+| built in: CSV prefix `henry_ford_health` | `EHR_CSV_PREFIX` | `henry_ford_health` |
+| built in: "Henry Ford" in messages | `EHR_SITE_NAME`, in cias-api and the web build | `Henry Ford` |
+| web `HFHS_INTEGRATION_FEATURE_ENABLED` | web `EHR_INTEGRATION_FEATURE_ENABLED` | unchanged; needs a web rebuild |
+
+A blank HL7 value stops each send before anything goes out, with an error naming the setting, and the job
+retries. `EHR_CSV_PREFIX` and `EHR_SITE_NAME` give no error: a missed one quietly changes the CSV columns
+or the message text.

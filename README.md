@@ -87,6 +87,9 @@ Our goal is for cost to never be a barrier. This code is available to anyone at 
   - `CIAS_DATABASE_PASSWORD` with password of database user
   - `DATABASE_URL` with url to the specific database
 - Set environment variables from `.env.template` file with correct values.
+- A new database has no clinic locations. For a site with an EHR integration, add them with
+  `rails clinic_locations:add` (clinics in `CLINIC_LOCATIONS_JSON`; `DRY_RUN=1` checks first; details in
+  `rails -D clinic_locations:add`).
 
 ### HELPERS (development environment)
 
