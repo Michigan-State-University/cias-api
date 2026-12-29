@@ -583,7 +583,7 @@ GEM
       faraday (>= 0.17.5, < 3.a)
       jwt (>= 1.5, < 4.0)
       multi_json (~> 1.10)
-    simplecov (1.3.2)
+    simplecov (1.3.3)
     simpleidn (0.2.3)
     slop (4.10.1)
     test-prof (1.6.4)
