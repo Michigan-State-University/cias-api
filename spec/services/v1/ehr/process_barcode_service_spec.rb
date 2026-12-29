@@ -220,6 +220,32 @@ RSpec.describe V1::Ehr::ProcessBarcodeService do
       end
     end
 
+    context "when the pattern's own prefix touches the ID" do
+      include_context 'with environment variables', { 'EHR_BARCODE_PATIENT_ID_PATTERN' => 'MRN(?<patient_id>\d{6})' }
+
+      it 'reads the ID right after the prefix' do
+        expect(described_class.call({ barcode: 'MRN123456' })).to eq('123456')
+      end
+
+      it 'still refuses to cut a longer ID down' do
+        expect { described_class.call({ barcode: 'MRN1234567' }) }
+          .to raise_error(Ehr::BarcodeParsingError, I18n.t('ehr.error.barcode.parsing_error'))
+      end
+    end
+
+    context "when the pattern's own suffix touches the ID" do
+      include_context 'with environment variables', { 'EHR_BARCODE_PATIENT_ID_PATTERN' => '(?<patient_id>[A-Za-z0-9]{1,10})-END' }
+
+      it 'reads the ID right before the suffix' do
+        expect(described_class.call({ barcode: 'Z394-END' })).to eq('Z394')
+      end
+
+      it 'still refuses an ID that runs into an ID character outside the match' do
+        expect { described_class.call({ barcode: 'X.Z394-END' }) }
+          .to raise_error(Ehr::BarcodeParsingError, I18n.t('ehr.error.barcode.parsing_error'))
+      end
+    end
+
     context 'when the pattern matches but the ID is only spaces' do
       include_context 'with environment variables', { 'EHR_BARCODE_PATIENT_ID_PATTERN' => 'ID:(?<patient_id>[^;]*)(?:;|\z)' }
 
