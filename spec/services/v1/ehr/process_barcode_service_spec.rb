@@ -220,29 +220,36 @@ RSpec.describe V1::Ehr::ProcessBarcodeService do
       end
     end
 
+    {
+      '<PtID>.*?(?<patient_id>\d{6})</PtID>' => '<PtID>1234567</PtID>',
+      'MRN:(?<patient_id>\d{1,8}).*' => 'MRN:1234567890;DOB',
+      'ID:[A-Z0-9]*(?<patient_id>\d{6});' => 'ID:A1234567;',
+      '(?<patient_id>\d{6})-?' => '123456-7'
+    }.each do |pattern, barcode|
+      context "when #{pattern} takes ID characters next to the group" do
+        include_context 'with environment variables', { 'EHR_BARCODE_PATIENT_ID_PATTERN' => pattern }
+
+        it 'refuses to cut a longer ID down' do
+          expect { described_class.call({ barcode: barcode }) }
+            .to raise_error(Ehr::BarcodeParsingError, I18n.t('ehr.error.barcode.parsing_error'))
+        end
+      end
+    end
+
     context "when the pattern's own prefix touches the ID" do
       include_context 'with environment variables', { 'EHR_BARCODE_PATIENT_ID_PATTERN' => 'MRN(?<patient_id>\d{6})' }
 
-      it 'reads the ID right after the prefix' do
-        expect(described_class.call({ barcode: 'MRN123456' })).to eq('123456')
-      end
-
-      it 'still refuses to cut a longer ID down' do
-        expect { described_class.call({ barcode: 'MRN1234567' }) }
+      it "refuses it, since the guard can't tell a written prefix from a cut ID" do
+        expect { described_class.call({ barcode: 'MRN123456' }) }
           .to raise_error(Ehr::BarcodeParsingError, I18n.t('ehr.error.barcode.parsing_error'))
       end
     end
 
-    context "when the pattern's own suffix touches the ID" do
-      include_context 'with environment variables', { 'EHR_BARCODE_PATIENT_ID_PATTERN' => '(?<patient_id>[A-Za-z0-9]{1,10})-END' }
+    context 'when a wildcard next to the group takes only padding' do
+      include_context 'with environment variables', { 'EHR_BARCODE_PATIENT_ID_PATTERN' => 'MRN:.*(?<patient_id>\d{8})' }
 
-      it 'reads the ID right before the suffix' do
-        expect(described_class.call({ barcode: 'Z394-END' })).to eq('Z394')
-      end
-
-      it 'still refuses an ID that runs into an ID character outside the match' do
-        expect { described_class.call({ barcode: 'X.Z394-END' }) }
-          .to raise_error(Ehr::BarcodeParsingError, I18n.t('ehr.error.barcode.parsing_error'))
+      it 'reads the ID' do
+        expect(described_class.call({ barcode: 'MRN: 12345678' })).to eq('12345678')
       end
     end
 

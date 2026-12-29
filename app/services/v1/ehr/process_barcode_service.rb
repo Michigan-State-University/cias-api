@@ -36,13 +36,11 @@ class V1::Ehr::ProcessBarcodeService
 
   private
 
-  # An ID character right outside the match means the pattern cut a longer ID down; the pattern's own prefix or suffix doesn't count.
+  # A pattern without delimiters around the group could cut a longer ID down to another valid-looking one.
   def whole_id?(barcode, match)
     start, finish = match.offset(Ehr::Settings::BARCODE_PATIENT_ID_GROUP)
     return true if start.nil?
 
-    before = barcode[start - 1] if start == match.begin(0) && start.positive?
-    after = barcode[finish] if finish == match.end(0)
-    [before, after].compact.none? { |char| char.match?(ID_CHARACTER) }
+    [(barcode[start - 1] if start.positive?), barcode[finish]].compact.none? { |char| char.match?(ID_CHARACTER) }
   end
 end

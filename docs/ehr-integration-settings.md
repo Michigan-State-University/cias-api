@@ -86,7 +86,9 @@ to Sentry once, when the app starts.
 Put the ID's rules in the group itself. Henry Ford's labels carry `<PtID>Z394</PtID>`, with an ID of up to
 10 letters or digits, padded with spaces or tabs: `<PtID>[[:space:]]*(?<patient_id>[A-Za-z0-9]{1,10})[[:space:]]*</PtID>`. A code the pattern doesn't match is
 refused as unreadable. Close the group on both sides (a tag, a separator, `\A` or `\z`): an ID that runs
-into more letters, digits, `.` or `-` is refused, so the pattern can't cut a longer ID down to another one. Every ID must also be 1 to 64 letters, digits, `.` or `-`, whatever the pattern allows.
+into more letters, digits, `.` or `-` is refused, so the pattern can't cut a longer ID down to another one. That includes text the pattern itself
+matches there: a literal prefix like `MRN` in `MRN(?<patient_id>\d+)` as much as a `.*`. Every ID must also
+be 1 to 64 letters, digits, `.` or `-`, whatever the pattern allows.
 
 Every scan fails, with an error naming the setting (reported to Sentry), when the pattern:
 
