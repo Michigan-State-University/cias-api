@@ -220,6 +220,15 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
           it_behaves_like 'a refused verification'
         end
 
+        context 'when a researcher previews the session' do
+          let(:user) { create(:user, :confirmed, :preview_session, preview_session_id: session.id) }
+
+          it 'verifies the patient without linking the record to the preview user' do
+            expect(response).to have_http_status(:ok)
+            expect(user.reload.hfhs_patient_detail).to be_nil
+          end
+        end
+
         context 'when a guest is not answering the session' do
           let(:user) { create(:user, :confirmed, :guest) }
           let(:with_user_session) { false }
