@@ -91,7 +91,7 @@ class V1::Ehr::VerifyService
                          &.dig(:actor, :display)
                          &.downcase.to_s
 
-    location = available_locations.detect { |candidate| location_name(candidate) == appointment_name }
+    location = available_locations.sort_by(&:id).detect { |candidate| location_name(candidate) == appointment_name }
     return if location.nil?
 
     appointment_location_id = location.epic_identifier

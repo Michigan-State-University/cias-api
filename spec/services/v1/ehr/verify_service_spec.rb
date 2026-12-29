@@ -136,6 +136,24 @@ RSpec.describe V1::Ehr::VerifyService do
       end
     end
 
+    context 'when two study clinics share the department and external name' do
+      let!(:location) do
+        create(:intervention_location, intervention: intervention,
+                                       clinic_location: create(:clinic_location, id: 'ffffffff-0000-4000-8000-000000000001', name: 'brukowa b',
+                                                                                 department: 'HTD', external_id: 'higherID', external_name: 'brukowa'))
+      end
+      let!(:lower_id_location) do
+        create(:intervention_location, intervention: intervention,
+                                       clinic_location: create(:clinic_location, id: '00000000-0000-4000-8000-000000000002', name: 'brukowa a',
+                                                                                 department: 'HTD', external_id: 'lowerID', external_name: 'brukowa'))
+      end
+
+      it 'picks the one with the lowest id, whatever order they were created in' do
+        subject
+        expect(user.hfhs_patient_detail.visit_id).to eql('_lowerID_10022118420')
+      end
+    end
+
     context 'when the appointment passed the clinic check but no study clinic matches it' do
       let(:appointments) do
         JSON.parse(File.read('spec/fixtures/integrations/epic_on_fhir/appointments.json')
