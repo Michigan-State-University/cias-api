@@ -117,6 +117,15 @@ RSpec.describe 'POST /v1/henry_ford/verify and POST /v1/ehr/verify', type: :requ
         end
       end
 
+      context 'when neither key is sent' do
+        let(:params) { { session_id: session.id } }
+
+        it 'names the new key in the 400' do
+          expect(response).to have_http_status(:bad_request)
+          expect(response.parsed_body['message']).to include('ehr_patient_data')
+        end
+      end
+
       # sentry-rails copies these instrumented params into breadcrumbs and span data of every traced request
       context 'when Rails instruments the request' do
         let(:instrumented_params) { [] }
