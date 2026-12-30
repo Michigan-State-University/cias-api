@@ -44,7 +44,7 @@ services:
       - /tmp
 
   database:
-    image: postgres:13.0-alpine
+    image: postgres:15-alpine
     env_file: *default-env_file
     volumes:
       - vol_database:/var/lib/postgresql/data
