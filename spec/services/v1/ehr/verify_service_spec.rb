@@ -136,6 +136,29 @@ RSpec.describe V1::Ehr::VerifyService do
       end
     end
 
+    context 'when a participant without an actor reference comes before the location' do
+      let(:appointments) do
+        appointments_resource.deep_dup.tap do |bundle|
+          bundle[:entry].each { |entry| entry.dig(:resource, :participant)&.unshift({ type: [{ text: 'Interpreter' }], status: 'accepted' }) }
+        end
+      end
+
+      it 'still matches the clinic' do
+        subject
+        expect(user.hfhs_patient_detail.visit_id).to eql('_externalID_10022118420')
+      end
+    end
+
+    context 'when past appointments are allowed and an appointment has no start' do
+      include_context 'with environment variables', { 'EHR_APPOINTMENTS_FROM_PAST' => '1' }
+      let(:appointments) { appointments_resource.deep_dup.tap { |bundle| bundle[:entry].first[:resource].delete(:start) } }
+
+      it 'skips it and takes the appointment that has one' do
+        subject
+        expect(user.hfhs_patient_detail.visit_id).to eql('_externalID_10022118421')
+      end
+    end
+
     context 'when two study clinics share the department and external name' do
       let!(:location) do
         create(:intervention_location, intervention: intervention,

@@ -85,11 +85,7 @@ class V1::Ehr::VerifyService
   end
 
   def verify_by_name(appointment, location_identifer)
-    appointment_name = appointment
-                         .dig(:resource, :participant)
-                         .find { |participant| participant.dig(:actor, :reference).downcase.include?('location') }
-                         &.dig(:actor, :display)
-                         &.downcase.to_s
+    appointment_name = location_participant(appointment)&.dig(:actor, :display)&.downcase.to_s
 
     location = available_locations.sort_by(&:id).detect { |candidate| location_name(candidate) == appointment_name }
     return if location.nil?
@@ -102,11 +98,7 @@ class V1::Ehr::VerifyService
   end
 
   def verify_by_identifier(appointment)
-    appointment_location_id = appointment
-                                .dig(:resource, :participant)
-                                .find { |participant| participant.dig(:actor, :reference).downcase.include?('location') }
-                                &.dig(:actor, :reference)
-                                &.to_s
+    appointment_location_id = location_participant(appointment)&.dig(:actor, :reference)
 
     appointment_location_auxiliary_id = appointment_location_id.sub('Location/', '')
     [available_locations.where(auxiliary_epic_identifier: appointment_location_auxiliary_id).first, appointment_location_auxiliary_id]
@@ -159,18 +151,21 @@ class V1::Ehr::VerifyService
     @appointments[:entry].find_all { |appointment| valid_appointment?(*appointment_facts(appointment)) }
   end
 
+  def location_participant(appointment)
+    appointment&.dig(:resource, :participant)&.find { |participant| participant.dig(:actor, :reference)&.downcase&.include?('location') }
+  end
+
   # [location display, location id, start date]
   def appointment_facts(appointment)
-    actor = appointment
-              &.dig(:resource, :participant)
-              &.find { |participant| participant.dig(:actor, :reference)&.downcase&.include?('location') }
-              &.dig(:actor)
+    actor = location_participant(appointment)&.dig(:actor)
     start = appointment&.dig(:resource, :start)
 
     [actor&.dig(:display), actor&.dig(:reference)&.sub('Location/', ''), (Date.parse(start) if start.present?)]
   end
 
   def valid_appointment?(location, location_identifier, parsed_date)
+    return false if parsed_date.nil?
+
     if Ehr::Settings.fetch('EHR_APPOINTMENTS_FROM_PAST').to_i == 1
       available_location?(location, location_identifier)
     else
