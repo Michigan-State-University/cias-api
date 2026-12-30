@@ -8,7 +8,7 @@ class Api::EpicOnFhir::BaseService
 
     parsed_response = JSON.parse(response.body).deep_symbolize_keys
 
-    raise EpicOnFhir::NotFound, I18n.t('epic_on_fhir.error.patient.not_found') if not_found_condition?(parsed_response)
+    raise EpicOnFhir::NotFound.new(I18n.t('epic_on_fhir.error.patient.not_found'), total: parsed_response[:total]) if not_found_condition?(parsed_response)
 
     parsed_response
   rescue EpicOnFhir::UnexpectedError => e
@@ -41,7 +41,7 @@ class Api::EpicOnFhir::BaseService
       scope.set_context(
         'epic_on_fhir_request',
         {
-          endpoint: self.class::ENDPOINT
+          endpoint: endpoint
         }
       )
       scope.set_context(

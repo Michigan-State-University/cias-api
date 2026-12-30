@@ -1,10 +1,6 @@
 # frozen_string_literal: true
 
 class Api::EpicOnFhir::Authentication
-  ENDPOINT = ENV.fetch('EPIC_ON_FHIR_AUTHENTICATION_ENDPOINT')
-  AUTHENTICATION_ALGORITHM = ENV.fetch('EPIC_ON_FHIR_AUTHENTICATION_ALGORITHM')
-  KID = ENV.fetch('EPIC_ON_FHIR_KID')
-  CLIENT_ID = ENV.fetch('EPIC_ON_FHIR_CLIENT_ID')
   GRANT_TYPE = 'client_credentials'
   CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
 
@@ -13,7 +9,7 @@ class Api::EpicOnFhir::Authentication
   end
 
   def call
-    connection = Faraday.new ENDPOINT, ssl: Api::EpicOnFhir::SslOptions.call
+    connection = Faraday.new endpoint, ssl: Api::EpicOnFhir::SslOptions.call
 
     response = connection.post do |request|
       request.headers['Content-Type'] = 'application/x-www-form-urlencoded'
@@ -36,28 +32,40 @@ class Api::EpicOnFhir::Authentication
   end
 
   def client_assertion
-    JWT.encode jwt_payload, key, AUTHENTICATION_ALGORITHM, jwt_header
+    JWT.encode jwt_payload, key, algorithm, jwt_header
   end
 
   def jwt_header
     {
-      alg: AUTHENTICATION_ALGORITHM,
+      alg: algorithm,
       typ: 'JWT',
-      kid: KID
+      kid: Ehr::Settings.fetch_required('EPIC_ON_FHIR_KID')
     }
   end
 
   def jwt_payload
     {
-      iss: CLIENT_ID,
-      sub: CLIENT_ID,
-      aud: ENDPOINT,
+      iss: client_id,
+      sub: client_id,
+      aud: endpoint,
       jti: SecureRandom.uuid,
       exp: 5.minutes.from_now.to_i
     }
   end
 
   def key
-    OpenSSL::PKey::RSA.new ENV.fetch('EPIC_ON_FHIR_PRIVATE_KEY'), ENV.fetch('EPIC_ON_FHIR_PUBLIC_KEY')
+    OpenSSL::PKey::RSA.new Ehr::Settings.fetch_required('EPIC_ON_FHIR_PRIVATE_KEY'), Ehr::Settings.fetch('EPIC_ON_FHIR_PUBLIC_KEY')
+  end
+
+  def endpoint
+    Ehr::Settings.fetch_required('EPIC_ON_FHIR_AUTHENTICATION_ENDPOINT')
+  end
+
+  def algorithm
+    Ehr::Settings.fetch_required('EPIC_ON_FHIR_AUTHENTICATION_ALGORITHM')
+  end
+
+  def client_id
+    Ehr::Settings.fetch_required('EPIC_ON_FHIR_CLIENT_ID')
   end
 end

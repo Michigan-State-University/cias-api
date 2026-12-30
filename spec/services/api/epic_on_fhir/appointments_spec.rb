@@ -11,7 +11,7 @@ describe Api::EpicOnFhir::Appointments do
   it 'when API return correct data' do
     stub_request(:get, ENV.fetch('EPIC_ON_FHIR_APPOINTMENTS_ENDPOINT').to_s)
       .with(query: { '_format' => 'json', 'patient' => patient_id, 'service-category' => 'appointment' })
-      .to_return(status: 200, body: File.read('spec/fixtures/integrations/henry_ford/appointments.json'))
+      .to_return(status: 200, body: File.read('spec/fixtures/integrations/epic_on_fhir/appointments.json'))
 
     expect(subject.class).to be(Hash)
   end
@@ -41,5 +41,27 @@ describe Api::EpicOnFhir::Appointments do
       .to_return(status: 400, body: '')
 
     expect { subject }.to raise_error(EpicOnFhir::UnexpectedError)
+  end
+
+  context 'when the endpoint is set after the app booted' do
+    include_context 'with environment variables', { 'EPIC_ON_FHIR_APPOINTMENTS_ENDPOINT' => 'https://epic.test/Appointment' }
+
+    it 'calls the endpoint configured when it runs' do
+      request = stub_request(:get, 'https://epic.test/Appointment')
+                .with(query: hash_including('patient' => patient_id))
+                .to_return(status: 200, body: File.read('spec/fixtures/integrations/epic_on_fhir/appointments.json'))
+
+      subject
+
+      expect(request).to have_been_requested
+    end
+  end
+
+  context 'when the endpoint is blank' do
+    include_context 'with environment variables', { 'EPIC_ON_FHIR_APPOINTMENTS_ENDPOINT' => '' }
+
+    it 'raises naming the setting' do
+      expect { subject }.to raise_error(Ehr::Settings::MissingSettingError, 'EPIC_ON_FHIR_APPOINTMENTS_ENDPOINT is not set')
+    end
   end
 end

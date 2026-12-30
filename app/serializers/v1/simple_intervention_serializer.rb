@@ -7,6 +7,7 @@ class V1::SimpleInterventionSerializer < V1Serializer
              :google_language_id, :note
 
   cache_options(store: Rails.cache, namespace: 'simple-intervention-serializer-v2', expires_in: 24.hours)
+  extend UserScopedCache
 
   attribute :user do |object|
     object.user.as_json(only: %i[id email first_name last_name])
@@ -33,13 +34,5 @@ class V1::SimpleInterventionSerializer < V1Serializer
         filename: exported_data.blob.filename
       }
     end
-  end
-
-  def self.record_cache_options(options, fieldset, include_list, params)
-    return super if params[:current_user_id].blank?
-
-    options = options.dup
-    options[:namespace] += ":#{params[:current_user_id]}"
-    options
   end
 end

@@ -98,12 +98,17 @@ module ExceptionHandler
       render json: msg(exc), status: :forbidden
     end
 
-    rescue_from HenryFord::BarcodeParsingError do |exc|
+    rescue_from Ehr::BarcodeParsingError do |exc|
       render json: msg(exc), status: :unprocessable_content
     end
 
-    rescue_from HenryFord::PatientIdentifierMissingError do |exc|
+    rescue_from Ehr::PatientIdentifierMissingError do |exc|
       render json: msg(exc), status: :unprocessable_content
+    end
+
+    rescue_from Ehr::Settings::MissingSettingError, Ehr::Settings::InvalidSettingError do |exc|
+      Sentry.capture_exception(exc)
+      render json: { message: I18n.t('ehr.error.settings_unavailable') }, status: :service_unavailable
     end
 
     rescue_from ConcurrentEditException do |exc|

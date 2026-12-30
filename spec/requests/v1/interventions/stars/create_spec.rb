@@ -81,5 +81,15 @@ RSpec.describe 'POST /v1/interventions/:intervention_id/star', type: :request do
       expect(starred_on_list(admin)).to be(true)
       expect(starred_on_list(researcher)).to be(false)
     end
+
+    it 'replaces the payloads the starring user already has cached' do
+      expect(starred_on_show(admin)).to be(false)
+      expect(starred_on_list(admin)).to be(false)
+
+      request
+
+      expect(starred_on_show(admin)).to be(true)
+      expect(starred_on_list(admin)).to be(true)
+    end
   end
 end

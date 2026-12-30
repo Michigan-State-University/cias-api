@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 class Api::EpicOnFhir::PatientSearch < Api::EpicOnFhir::BaseService
-  ENDPOINT = ENV.fetch('EPIC_ON_FHIR_PATIENT_ENDPOINT').chomp('/').freeze
-
   def self.call(patient_id)
     new(patient_id).call
   end
@@ -18,7 +16,7 @@ class Api::EpicOnFhir::PatientSearch < Api::EpicOnFhir::BaseService
 
   def request
     identifier = identifier_param
-    connection = Faraday.new ENDPOINT, ssl: Api::EpicOnFhir::SslOptions.call
+    connection = Faraday.new endpoint, ssl: Api::EpicOnFhir::SslOptions.call
 
     connection.get do |request|
       request.headers['Authorization'] = "#{authentication[:token_type]} #{authentication[:access_token]}"
@@ -39,5 +37,9 @@ class Api::EpicOnFhir::PatientSearch < Api::EpicOnFhir::BaseService
 
   def not_found_condition?(response)
     response[:total].zero?
+  end
+
+  def endpoint
+    Ehr::Settings.fetch_required('EPIC_ON_FHIR_PATIENT_ENDPOINT').chomp('/')
   end
 end

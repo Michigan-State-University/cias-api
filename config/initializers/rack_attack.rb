@@ -38,11 +38,14 @@ class Rack::Attack
   # Another common method of attack is to use a swarm of computers with
   # different IPs to try brute-forcing a password for a specific account.
 
-  ### Prevent Patient Enumeration Through The Aztec Code Endpoint ###
-  # The per-account limit is `rate_limit` in V1::HenryFord::PatientDetailsController.
-  throttle('henry_ford/verify_by_code/ip', limit: 10, period: 1.minute) do |req|
-    # Any format suffix routes here (.json, but also .j-s or .%7E), so count them all.
-    req.ip if req.post? && req.path.match?(%r{\A/v1/henry_ford/verify_by_code(?:\.[^/]+)?\z})
+  ### Prevent Patient Enumeration Through The EHR Verification Endpoints ###
+  # The per-account limit is `rate_limit` in V1::Ehr::PatientDetailsController.
+  # Both actions and both paths share one count, so alternating them doesn't double the budget.
+  throttle('ehr/verify/ip', limit: 10, period: 1.minute) do |req|
+    # The router drops trailing and repeated slashes and accepts any format suffix (.json, .j-s, .%7E).
+    # normalize_path is a private Rails helper; the throttle specs fail if a Rails upgrade changes it.
+    path = ActionDispatch::Journey::Router::Utils.normalize_path(req.path)
+    req.ip if req.post? && path.match?(%r{\A/v1/(?:ehr|henry_ford)/verify(?:_by_code)?(?:\.[^/]+)?\z})
   end
 
   # Throttle POST requests to /login by IP address
