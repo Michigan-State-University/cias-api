@@ -99,7 +99,7 @@ jobs:
         group: ${{ fromJson(needs.setup_environment.outputs.test-groups) }}
     services:
       database:
-        image: postgres:13.0-alpine
+        image: postgres:15-alpine
         env:
           POSTGRES_PASSWORD: 7AU0lHRd5OglmKO
         ports: ["5432:5432"]
@@ -201,7 +201,7 @@ jobs:
     runs-on: ubuntu-22.04
     services:
       database:
-        image: postgres:13.0-alpine
+        image: postgres:15-alpine
         env:
           POSTGRES_PASSWORD: 7AU0lHRd5OglmKO
         ports: ["5432:5432"]
