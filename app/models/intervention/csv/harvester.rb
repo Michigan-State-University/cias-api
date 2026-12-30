@@ -47,6 +47,7 @@ class Intervention::Csv::Harvester
         header.concat(session_metadata(session, index, multiple_fill_indicator_for(session)))
         header.concat(ra_fulfillment_headers(session, index, multiple_fill_indicator_for(session)))
         header.concat(quick_exit_header(session, index, multiple_fill_indicator_for(session)))
+        header.concat(health_clinic_headers(session, index, multiple_fill_indicator_for(session)))
       end
     end
 
@@ -78,6 +79,39 @@ class Intervention::Csv::Harvester
     return [] unless session.intervention.quick_exit
 
     [column_name(multiple_fill, session, 'metadata.quick_exit', index + 1)]
+  end
+
+  def health_clinic_headers(session, index, multiple_fill)
+    return [] unless export_health_clinic?
+
+    [column_name(multiple_fill, session, 'metadata.health_clinic_name', index + 1),
+     column_name(multiple_fill, session, 'metadata.health_system_name', index + 1)]
+  end
+
+  def export_health_clinic?
+    organization_for_export.present?
+  end
+
+  def organization_for_export
+    return @organization_for_export if defined?(@organization_for_export)
+
+    @organization_for_export = sessions.first&.intervention&.organization
+  end
+
+  def health_clinic_names
+    return @health_clinic_names if defined?(@health_clinic_names)
+
+    @health_clinic_names = if organization_for_export.nil?
+                             {}
+                           else
+                             organization_for_export.health_clinics.where(id: health_clinic_ids)
+                                                    .pluck(:id, :name, 'health_systems.name')
+                                                    .to_h { |id, clinic_name, system_name| [id, [clinic_name, system_name]] }
+                           end
+  end
+
+  def health_clinic_ids
+    @health_clinic_ids ||= user_sessions.filter_map(&:health_clinic_id).uniq
   end
 
   def sms_links_header(session, index, multiple_fill)
@@ -178,6 +212,7 @@ class Intervention::Csv::Harvester
         metadata(user_session.session, user_session, row_index, number_of_attempts, multiple_fill_indicator_for_session)
         ra_fulfillment_data(user_session, row_index, number_of_attempts, multiple_fill_indicator_for_session)
         quick_exit(user_session.session, row_index, user_session, number_of_attempts, multiple_fill_indicator_for_session)
+        health_clinic_data(user_session.session, user_session, row_index, number_of_attempts, multiple_fill_indicator_for_session)
       end
 
       fill_hf_initial_screen(row_index, grouped_user_sessions.second.first)
@@ -253,6 +288,16 @@ class Intervention::Csv::Harvester
     session_header_index = header.index(column_name(multiple_fill, session, 'metadata.quick_exit', approach_number))
 
     rows[row_index][session_header_index] = boolean_to_int(user_session.quick_exit) if session_header_index.present?
+  end
+
+  def health_clinic_data(session, user_session, row_index, approach_number, multiple_fill)
+    clinic_index = header.index(column_name(multiple_fill, session, 'metadata.health_clinic_name', approach_number))
+    system_index = header.index(column_name(multiple_fill, session, 'metadata.health_system_name', approach_number))
+    return if clinic_index.nil? || system_index.nil?
+
+    clinic_name, system_name = health_clinic_names[user_session.health_clinic_id]
+    rows[row_index][clinic_index] = clinic_name
+    rows[row_index][system_index] = system_name
   end
 
   def sms_links(session, user_session, row_index, approach_number, multiple_fill)
