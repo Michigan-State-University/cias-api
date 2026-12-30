@@ -30,7 +30,7 @@ RSpec.describe Intervention::Csv do
     subject { described_class.call(intervention, nil) }
 
     let(:organization) { create(:organization) }
-    let(:health_system) { create(:health_system, organization: organization) }
+    let(:health_system) { create(:health_system, name: 'System A', organization: organization) }
     let(:health_clinic) { create(:health_clinic, name: 'Clinic A', health_system: health_system) }
     let(:participant) { create(:user, :confirmed, :participant) }
     let!(:intervention) { create(:intervention, organization: organization) }
@@ -47,14 +47,14 @@ RSpec.describe Intervention::Csv do
     let(:parsed) { CSV.parse(subject, headers: true) }
 
     it 'writes the health clinic columns into the generated file' do
-      expect(parsed.headers).to include('sess1.metadata.health_clinic_id', 'sess1.metadata.health_clinic_name')
+      expect(parsed.headers).to include('sess1.metadata.health_clinic_name', 'sess1.metadata.health_system_name')
     end
 
     it 'writes the clinic of the user session into the row' do
       row = parsed.find { |csv_row| csv_row['user_id'] == participant.id }
 
-      expect(row['sess1.metadata.health_clinic_id']).to eq(health_clinic.id)
       expect(row['sess1.metadata.health_clinic_name']).to eq('Clinic A')
+      expect(row['sess1.metadata.health_system_name']).to eq('System A')
     end
 
     it 'writes one row per participant' do

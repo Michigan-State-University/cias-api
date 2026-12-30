@@ -7,7 +7,7 @@ RSpec.describe Intervention::Csv::Harvester do
 
   let(:participant) { create(:user, :confirmed, :participant) }
   let(:organization) { create(:organization) }
-  let(:health_system) { create(:health_system, organization: organization) }
+  let(:health_system) { create(:health_system, name: 'System A', organization: organization) }
   let(:health_clinic) { create(:health_clinic, name: 'Clinic A', health_system: health_system) }
   let(:other_health_clinic) { create(:health_clinic, name: 'Clinic B', health_system: health_system) }
   let!(:intervention) { create(:intervention, organization: organization) }
@@ -30,20 +30,24 @@ RSpec.describe Intervention::Csv::Harvester do
     before { user_session_in(health_clinic) }
 
     it 'adds the health clinic columns per session' do
-      expect(subject.header).to include('sess1.metadata.health_clinic_id', 'sess1.metadata.health_clinic_name')
+      expect(subject.header).to include('sess1.metadata.health_clinic_name', 'sess1.metadata.health_system_name')
     end
 
-    it 'writes the clinic id and name' do
-      expect(cell('sess1.metadata.health_clinic_id').last).to eq(health_clinic.id)
+    it 'never adds the internal clinic id' do
+      expect(subject.header).not_to include('sess1.metadata.health_clinic_id')
+    end
+
+    it 'writes the clinic and health system name' do
       expect(cell('sess1.metadata.health_clinic_name').last).to eq('Clinic A')
+      expect(cell('sess1.metadata.health_system_name').last).to eq('System A')
     end
 
     it 'places the columns after finish_reason' do
       finish_index = subject.header.index('sess1.metadata.finish_reason')
-      id_index = subject.header.index('sess1.metadata.health_clinic_id')
+      clinic_index = subject.header.index('sess1.metadata.health_clinic_name')
 
-      expect(id_index).to be > finish_index
-      expect(subject.header[id_index + 1]).to eq('sess1.metadata.health_clinic_name')
+      expect(clinic_index).to be > finish_index
+      expect(subject.header[clinic_index + 1]).to eq('sess1.metadata.health_system_name')
     end
   end
 
@@ -57,9 +61,25 @@ RSpec.describe Intervention::Csv::Harvester do
 
     it 'gives every row its own clinic' do
       expect(cell('sess1.metadata.health_clinic_name').last).to eq('Clinic A')
-      expect(cell('sess1.metadata.health_clinic_id').last).to eq(health_clinic.id)
       expect(cell('sess1.metadata.health_clinic_name', user: second_participant).last).to eq('Clinic B')
-      expect(cell('sess1.metadata.health_clinic_id', user: second_participant).last).to eq(other_health_clinic.id)
+    end
+  end
+
+  context 'when two health systems of one organization hold a clinic of the same name' do
+    let(:second_participant) { create(:user, :confirmed, :participant) }
+    let(:other_health_system) { create(:health_system, name: 'System B', organization: organization) }
+    let(:twin_health_clinic) { create(:health_clinic, name: 'Clinic A', health_system: other_health_system) }
+
+    before do
+      user_session_in(health_clinic)
+      user_session_in(twin_health_clinic, user: second_participant)
+    end
+
+    it 'tells the two clinics apart by the health system name' do
+      expect(cell('sess1.metadata.health_clinic_name').last).to eq('Clinic A')
+      expect(cell('sess1.metadata.health_system_name').last).to eq('System A')
+      expect(cell('sess1.metadata.health_clinic_name', user: second_participant).last).to eq('Clinic A')
+      expect(cell('sess1.metadata.health_system_name', user: second_participant).last).to eq('System B')
     end
   end
 
@@ -87,7 +107,7 @@ RSpec.describe Intervention::Csv::Harvester do
     before { create(:user_session, user: participant, session: session) }
 
     it 'adds no health clinic columns' do
-      expect(subject.header).not_to include('sess1.metadata.health_clinic_id', 'sess1.metadata.health_clinic_name')
+      expect(subject.header).not_to include('sess1.metadata.health_clinic_name', 'sess1.metadata.health_system_name')
     end
   end
 
@@ -115,8 +135,8 @@ RSpec.describe Intervention::Csv::Harvester do
     before { user_session_in(foreign_health_clinic) }
 
     it 'never writes the name of a clinic outside the organization' do
-      expect(cell('sess1.metadata.health_clinic_id').last).to eq(foreign_health_clinic.id)
       expect(cell('sess1.metadata.health_clinic_name').last).to be_nil
+      expect(cell('sess1.metadata.health_system_name').last).to be_nil
     end
   end
 
@@ -127,8 +147,8 @@ RSpec.describe Intervention::Csv::Harvester do
     end
 
     it 'still writes the name of the deleted clinic' do
-      expect(cell('sess1.metadata.health_clinic_id').last).to eq(health_clinic.id)
       expect(cell('sess1.metadata.health_clinic_name').last).to eq('Clinic A')
+      expect(cell('sess1.metadata.health_system_name').last).to eq('System A')
     end
   end
 
@@ -140,7 +160,7 @@ RSpec.describe Intervention::Csv::Harvester do
     before { user_session_in(health_clinic) }
 
     it 'keeps the columns even when the period matches no user session' do
-      expect(subject.header).to include('sess1.metadata.health_clinic_id', 'sess1.metadata.health_clinic_name')
+      expect(subject.header).to include('sess1.metadata.health_clinic_name', 'sess1.metadata.health_system_name')
     end
   end
 
@@ -156,8 +176,8 @@ RSpec.describe Intervention::Csv::Harvester do
     it 'writes the clinic into the column of the attempt that was filled' do
       expect(subject.header).to include('sess1.approach_number_1.metadata.health_clinic_name',
                                         'sess1.approach_number_2.metadata.health_clinic_name')
-      expect(cell('sess1.approach_number_2.metadata.health_clinic_id').last).to eq(health_clinic.id)
       expect(cell('sess1.approach_number_2.metadata.health_clinic_name').last).to eq('Clinic A')
+      expect(cell('sess1.approach_number_2.metadata.health_system_name').last).to eq('System A')
     end
   end
 end

@@ -84,8 +84,8 @@ class Intervention::Csv::Harvester
   def health_clinic_headers(session, index, multiple_fill)
     return [] unless export_health_clinic?
 
-    [column_name(multiple_fill, session, 'metadata.health_clinic_id', index + 1),
-     column_name(multiple_fill, session, 'metadata.health_clinic_name', index + 1)]
+    [column_name(multiple_fill, session, 'metadata.health_clinic_name', index + 1),
+     column_name(multiple_fill, session, 'metadata.health_system_name', index + 1)]
   end
 
   def export_health_clinic?
@@ -104,7 +104,9 @@ class Intervention::Csv::Harvester
     @health_clinic_names = if organization_for_export.nil?
                              {}
                            else
-                             organization_for_export.health_clinics.where(id: health_clinic_ids).pluck(:id, :name).to_h
+                             organization_for_export.health_clinics.where(id: health_clinic_ids)
+                                                    .pluck(:id, :name, 'health_systems.name')
+                                                    .to_h { |id, clinic_name, system_name| [id, [clinic_name, system_name]] }
                            end
   end
 
@@ -289,12 +291,13 @@ class Intervention::Csv::Harvester
   end
 
   def health_clinic_data(session, user_session, row_index, approach_number, multiple_fill)
-    id_index = header.index(column_name(multiple_fill, session, 'metadata.health_clinic_id', approach_number))
-    name_index = header.index(column_name(multiple_fill, session, 'metadata.health_clinic_name', approach_number))
-    return if id_index.nil? || name_index.nil?
+    clinic_index = header.index(column_name(multiple_fill, session, 'metadata.health_clinic_name', approach_number))
+    system_index = header.index(column_name(multiple_fill, session, 'metadata.health_system_name', approach_number))
+    return if clinic_index.nil? || system_index.nil?
 
-    rows[row_index][id_index] = user_session.health_clinic_id
-    rows[row_index][name_index] = health_clinic_names[user_session.health_clinic_id]
+    clinic_name, system_name = health_clinic_names[user_session.health_clinic_id]
+    rows[row_index][clinic_index] = clinic_name
+    rows[row_index][system_index] = system_name
   end
 
   def sms_links(session, user_session, row_index, approach_number, multiple_fill)
