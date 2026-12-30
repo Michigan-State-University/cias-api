@@ -2,8 +2,7 @@
 
 # One image for three ECS task definitions: cias-api (puma), cias-api-worker (sidekiq)
 # and cias-api-migrate (rails db:migrate, once per release). CI runs Ruby directly.
-# docker-compose.prod.yml runs it locally; docker-compose.yml (dev) can't, because the
-# image has no development or test gems.
+# docker-compose.prod.yml runs it locally.
 
 ARG BUNDLER_VERSION=2.4.22
 
