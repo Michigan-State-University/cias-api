@@ -14,6 +14,8 @@ class Ability::EInterventionAdmin < Ability::Base
     can %i[read list_researchers], User, id: participants_and_researchers(user)
     can %i[read update], User, id: users_in_organization(user)
     can :read, Intervention, id: interventions_in_organization_ids(user)
+    can :manage, Folder, user_id: user.id
+    can :read, Folder, organization_id: user.accepted_organization_ids
     can :read, Session, intervention: { id: interventions_in_organization_ids(user) }
     can :read, ReportTemplate, session: { intervention: { id: interventions_in_organization_ids(user) } }
     can :read, ReportTemplate::Section, report_template: { session: { intervention: { id: interventions_in_organization_ids(user) } } }
