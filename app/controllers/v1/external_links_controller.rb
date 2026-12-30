@@ -3,7 +3,14 @@
 require 'metainspector'
 
 class V1::ExternalLinksController < V1Controller
-  INSPECTOR_OPTIONS = { connection_timeout: 3, read_timeout: 10, retries: 0, inline_image_data: true }.freeze
+  INSPECTOR_OPTIONS = {
+    connection_timeout: 3,
+    read_timeout: 10,
+    retries: 0,
+    inline_image_data: true,
+    max_html_bytes: 10_000_000,
+    max_image_downloads: 5
+  }.freeze
 
   def show_website_metadata
     head :expectation_failed and return unless url

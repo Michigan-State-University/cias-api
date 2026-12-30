@@ -74,6 +74,19 @@ RSpec.describe 'GET /v1/show_website_metadata through the real MetaInspector', t
     end
   end
 
+  context 'when a page has many images without dimensions' do
+    before do
+      stub_page(html_page((1..7).map { |n| "<img src=\"/#{n}.png\">" }.join))
+      stub_request(:get, /\.png\z/).to_return(status: 404)
+      fetch_metadata
+    end
+
+    it 'sizes only the first five and still lists them all' do
+      expect(json_response['images'].size).to eq(7)
+      assert_requested(:get, /\.png\z/, times: 5)
+    end
+  end
+
   context 'when an image redirects to a non-HTTP scheme' do
     before do
       stub_page(html_page('<img src="/a.png">'))
@@ -183,7 +196,9 @@ RSpec.describe 'GET /v1/show_website_metadata through the real MetaInspector', t
         connection_timeout: 3,
         read_timeout: 10,
         retries: 0,
-        inline_image_data: true
+        inline_image_data: true,
+        max_html_bytes: 10_000_000,
+        max_image_downloads: 5
       ).and_call_original
 
       fetch_metadata
